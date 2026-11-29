@@ -28,6 +28,7 @@ import {
 import {
   evaluarTareasSecundarias,
   MAX_VIDAS,
+  type ConceptoDebil,
   type EstadoDinamicasUsuario,
   type TareaSecundariaPersonalizada,
 } from "@/lib/progreso/dinamicas";
@@ -46,6 +47,7 @@ interface VistaBloqueMateriaProps {
   nivelBloque: NivelBloque;
   abrirDirectoPrimerPendiente?: boolean;
   esTutor: boolean;
+  avatarId?: string;
   mapaNodos: MapaProgresoNodos;
   dinamicas: EstadoDinamicasUsuario;
   configTutor: ConfigCurricularTutor;
@@ -53,7 +55,12 @@ interface VistaBloqueMateriaProps {
   onVolverHub: () => void;
   onCambiarBloque: (nivel: NivelBloque) => void;
   onCambiarMateria: (materiaId: MateriaId) => void;
-  onCompletarIntento: (resultado: ResultadoIntentoNodo, nodo: DescriptorNodo) => void;
+  onCompletarIntento: (
+    resultado: ResultadoIntentoNodo,
+    nodo: DescriptorNodo,
+    conceptosFallados?: ConceptoDebil[],
+    conceptosDominados?: string[]
+  ) => void;
   onReclamarCofre: (claveTema: string) => void;
   onTogglePracticaInfinita: () => void;
   onActualizarConfigTutor: (nueva: ConfigCurricularTutor) => void;
@@ -65,6 +72,7 @@ export function VistaBloqueMateria({
   nivelBloque,
   abrirDirectoPrimerPendiente = false,
   esTutor,
+  avatarId = "cohete",
   mapaNodos,
   dinamicas,
   configTutor,
@@ -177,7 +185,7 @@ export function VistaBloqueMateria({
           }}
           className="shrink-0 cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[2px_2px_0px_#123850]"
         >
-          ← 12 Materias
+          ← 18 Materias
         </button>
 
         {CATALOGO_12_MATERIAS.map((m) => (
@@ -374,6 +382,8 @@ export function VistaBloqueMateria({
           configTutor={configTutor}
           vidasRestantes={dinamicas.vidas}
           modoPracticaInfinita={dinamicas.modoPracticaInfinita}
+          weakConcepts={dinamicas.weakConcepts ?? []}
+          avatarId={avatarId}
           onCerrar={() => setNodoAbierto(null)}
           onCompletarIntento={onCompletarIntento}
           onIrPuenteMateria={(dest) => {

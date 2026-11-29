@@ -32,6 +32,7 @@ import {
 } from "@/lib/curriculum/types";
 import {
   aplicarResultadoEnDinamicas,
+  type ConceptoDebil,
   crearDinamicasDesdeCero,
   reclamarCofreTema,
   registrarActividadDiaria,
@@ -342,7 +343,12 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     });
   };
 
-  const manejarResultadoNodo = (resultado: ResultadoIntentoNodo, nodo: DescriptorNodo) => {
+  const manejarResultadoNodo = (
+    resultado: ResultadoIntentoNodo,
+    nodo: DescriptorNodo,
+    conceptosFallados: ConceptoDebil[] = [],
+    conceptosDominados: string[] = []
+  ) => {
     setProgreso((prev) => {
       if (!prev) return prev;
       const actual = asegurarProgresoUniversitario(prev);
@@ -353,7 +359,9 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       const nuevasDinamicas = aplicarResultadoEnDinamicas(
         actual.dinamicas ?? crearDinamicasDesdeCero(),
         resultado,
-        nodo
+        nodo,
+        conceptosFallados,
+        conceptosDominados
       );
       const completadosLista =
         resultado.aprobado && !actual.nodosCompletados.includes(nodo.id)
@@ -574,7 +582,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       <nav aria-label="Secciones de la plataforma" className="relative z-10 flex flex-wrap gap-2.5">
         {(
           [
-            { id: "campus", label: "Campus (12 Materias)", icono: "campus" },
+            { id: "campus", label: "Campus (18 Materias)", icono: "campus" },
             { id: "aula", label: "Aula y Trabajos", icono: "aula" },
             { id: "muro", label: "Muro del Taller", icono: "muro" },
           ] as const
@@ -866,7 +874,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         </div>
       )}
 
-      {/* FOCO 2: CAMPUS UNIVERSITARIO (12 MATERIAS × 6 BLOQUES) */}
+      {/* FOCO 2: CAMPUS UNIVERSITARIO (18 MATERIAS × 6 BLOQUES) */}
       {tab === "campus" && (
         <div className="relative z-10">
           {materiaSeleccionada ? (
@@ -875,6 +883,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               nivelBloque={bloqueSeleccionado}
               abrirDirectoPrimerPendiente={abrirDirectoPendiente}
               esTutor={esTutor}
+              avatarId={usuario.avatar}
               mapaNodos={nodosUni}
               dinamicas={dinamicasUni}
               configTutor={configTutor}

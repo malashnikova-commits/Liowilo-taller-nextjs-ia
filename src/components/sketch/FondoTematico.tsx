@@ -83,20 +83,20 @@ export function FondoTematico({ apartado, materiaId }: FondoTematicoProps) {
                 <path d="M16 55 Q35 20 55 55 T94 55" stroke="#D69A3F" strokeWidth="2.8" strokeLinecap="round" />
               </>
             )}
-            {(materiaId === "derivadas-integrales" || materiaId === "analisis-matematico" || materiaId === "logaritmos-funciones") && (
+            {(materiaId === "derivadas-integrales" || materiaId === "analisis-matematico" || materiaId === "logaritmos-funciones" || materiaId === "ecuaciones-diferenciales" || materiaId === "calculo-estocastico") && (
               <>
                 <path d="M20 84 Q55 18 90 30" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.6" strokeLinecap="round" />
                 <rect x="30" y="54" width="12" height="30" fill="#D69A3F" fillOpacity="0.25" stroke="#123850" strokeOpacity="0.3" strokeWidth="2" />
                 <rect x="46" y="42" width="12" height="42" fill="#D69A3F" fillOpacity="0.25" stroke="#123850" strokeOpacity="0.3" strokeWidth="2" />
               </>
             )}
-            {(materiaId === "geometria" || materiaId === "topologia" || materiaId === "algebra") && (
+            {(materiaId === "geometria" || materiaId === "topologia" || materiaId === "algebra" || materiaId === "calculo-multivariable" || materiaId === "geometria-diferencial") && (
               <>
                 <polygon points="55,14 90,82 20,82" fill="#D69A3F" fillOpacity="0.2" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.4" strokeLinejoin="round" />
                 <ellipse cx="55" cy="58" rx="18" ry="10" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.2" />
               </>
             )}
-            {(materiaId === "aritmetica" || materiaId === "probabilidad-estadistica" || materiaId === "cinematica-dinamica" || materiaId === "electromagnetismo" || !materiaId) && (
+            {(materiaId === "aritmetica" || materiaId === "probabilidad-estadistica" || materiaId === "cinematica-dinamica" || materiaId === "electromagnetismo" || materiaId === "algoritmos-programacion" || materiaId === "termodinamica" || !materiaId) && (
               <>
                 <circle cx="42" cy="48" r="20" stroke="#123850" strokeOpacity="0.32" strokeWidth="2.4" strokeDasharray="4 4" />
                 <polygon points="68,18 54,48 66,48 62,76 82,42 69,42" fill="#D69A3F" fillOpacity="0.35" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.2" strokeLinejoin="round" />

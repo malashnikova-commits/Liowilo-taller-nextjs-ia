@@ -320,6 +320,66 @@ export function EmblemaMateria({
           />
         </>
       )}
+      {materiaId === "algoritmos-programacion" && (
+        <>
+          <path
+            d="M20 14 C16 14 16 20 16 22 C16 24 13 24 13 24 C13 24 16 24 16 26 C16 28 16 34 20 34"
+            stroke="#123850"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M28 14 C32 14 32 20 32 22 C32 24 35 24 35 24 C35 24 32 24 32 26 C32 28 32 34 28 34"
+            stroke="#123850"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx="24" cy="24" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="1.6" />
+        </>
+      )}
+      {materiaId === "termodinamica" && (
+        <>
+          <rect x="20" y="11" width="8" height="17" rx="4" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <circle cx="24" cy="31" r="6" fill="#D69A3F" stroke="#123850" strokeWidth="2.2" />
+          <line x1="24" y1="20" x2="24" y2="30" stroke="#123850" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {materiaId === "calculo-multivariable" && (
+        <>
+          <path d="M12 31 Q24 13 36 31" stroke="#123850" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <ellipse cx="24" cy="31" rx="12" ry="4.5" fill="#D69A3F" fillOpacity="0.35" stroke="#123850" strokeWidth="2" />
+          <path d="M24 15 L24 9 M21 12 L24 9 L27 12" stroke="#D69A3F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {materiaId === "ecuaciones-diferenciales" && (
+        <>
+          <path d="M12 33 Q18 16 24 24 T36 14" stroke="#123850" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          <line x1="14" y1="27" x2="20" y2="21" stroke="#D69A3F" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="26" y1="27" x2="32" y2="21" stroke="#D69A3F" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {materiaId === "geometria-diferencial" && (
+        <>
+          <path d="M12 30 C16 14 32 14 36 30" stroke="#123850" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <circle cx="24" cy="24" r="6.5" stroke="#D69A3F" strokeWidth="2.2" strokeDasharray="3 2" fill="none" />
+          <circle cx="24" cy="18" r="2.2" fill="#123850" />
+        </>
+      )}
+      {materiaId === "calculo-estocastico" && (
+        <>
+          <polyline
+            points="11,30 16,22 20,27 25,15 30,24 36,14"
+            stroke="#123850"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          <circle cx="36" cy="14" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="1.6" />
+        </>
+      )}
     </svg>
   );
 }

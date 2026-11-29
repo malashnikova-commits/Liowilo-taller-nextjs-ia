@@ -11,6 +11,14 @@ export interface PuenteDesbloqueado {
   titulo: string;
 }
 
+export interface ConceptoDebil {
+  conceptoId: string;
+  materiaId: MateriaId;
+  temaId: string;
+  etiqueta: string;
+  nodosRestantes: number;
+}
+
 export interface EstadoDinamicasUsuario {
   rachaDias: number;
   ultimaFechaISO: string;
@@ -22,6 +30,7 @@ export interface EstadoDinamicasUsuario {
   puentesDesbloqueados: PuenteDesbloqueado[];
   nodosTresMedallasSeguidos: number;
   puentesSinPistasCompletados: number;
+  weakConcepts?: ConceptoDebil[];
 }
 
 export interface TareaSecundariaPersonalizada {
@@ -55,6 +64,7 @@ export function crearDinamicasDesdeCero(): EstadoDinamicasUsuario {
     puentesDesbloqueados: [],
     nodosTresMedallasSeguidos: 0,
     puentesSinPistasCompletados: 0,
+    weakConcepts: [],
   };
 }
 
@@ -85,10 +95,37 @@ export function registrarActividadDiaria(
   };
 }
 
+export function actualizarConceptosDebiles(
+  actuales: ConceptoDebil[] = [],
+  conceptosFallados: ConceptoDebil[] = [],
+  conceptosDominados: string[] = []
+): ConceptoDebil[] {
+  const mapa = new Map<string, ConceptoDebil>();
+
+  for (const item of actuales) {
+    if (conceptosDominados.includes(item.conceptoId)) continue;
+    const restante = item.nodosRestantes - 1;
+    if (restante > 0) {
+      mapa.set(item.conceptoId, { ...item, nodosRestantes: restante });
+    }
+  }
+
+  for (const nuevo of conceptosFallados) {
+    mapa.set(nuevo.conceptoId, {
+      ...nuevo,
+      nodosRestantes: 2,
+    });
+  }
+
+  return Array.from(mapa.values());
+}
+
 export function aplicarResultadoEnDinamicas(
   dinamicas: EstadoDinamicasUsuario,
   resultado: ResultadoIntentoNodo,
-  nodo: DescriptorNodo
+  nodo: DescriptorNodo,
+  conceptosFallados: ConceptoDebil[] = [],
+  conceptosDominados: string[] = []
 ): EstadoDinamicasUsuario {
   const comboActual = resultado.aprobado ? dinamicas.comboActual + 1 : 0;
   const mejorCombo = Math.max(dinamicas.mejorCombo, comboActual);
@@ -126,6 +163,12 @@ export function aplicarResultadoEnDinamicas(
     }
   }
 
+  const weakConcepts = actualizarConceptosDebiles(
+    dinamicas.weakConcepts ?? [],
+    conceptosFallados,
+    conceptosDominados
+  );
+
   return {
     ...dinamicas,
     comboActual,
@@ -134,6 +177,7 @@ export function aplicarResultadoEnDinamicas(
     nodosTresMedallasSeguidos,
     puentesSinPistasCompletados,
     puentesDesbloqueados,
+    weakConcepts,
   };
 }
 

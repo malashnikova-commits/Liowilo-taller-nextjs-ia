@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
+import { AvatarIlustrado, IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import {
   generarSesionPreguntasNodo,
   type DescriptorNodo,
 } from "@/lib/curriculum/generadorNodos";
 import type { ConfigCurricularTutor, MateriaId } from "@/lib/curriculum/types";
+import type { ConceptoDebil } from "@/lib/progreso/dinamicas";
 import {
   evaluarIntentoNodo,
   nodoTieneModoDificilDisponible,
@@ -24,8 +25,15 @@ interface ReproductorNodoProps {
   configTutor: ConfigCurricularTutor;
   vidasRestantes: number;
   modoPracticaInfinita: boolean;
+  weakConcepts?: ConceptoDebil[];
+  avatarId?: string;
   onCerrar: () => void;
-  onCompletarIntento: (resultado: ResultadoIntentoNodo, nodo: DescriptorNodo) => void;
+  onCompletarIntento: (
+    resultado: ResultadoIntentoNodo,
+    nodo: DescriptorNodo,
+    conceptosFallados?: ConceptoDebil[],
+    conceptosDominados?: string[]
+  ) => void;
   onIrPuenteMateria: (materiaId: MateriaId) => void;
   onIrSiguienteNodo: () => void;
 }
@@ -38,6 +46,8 @@ export function ReproductorNodo({
   configTutor,
   vidasRestantes,
   modoPracticaInfinita,
+  weakConcepts = [],
+  avatarId = "cohete",
   onCerrar,
   onCompletarIntento,
   onIrPuenteMateria,
@@ -52,8 +62,8 @@ export function ReproductorNodo({
     modoInicial === "dificil" && dificilDisponible ? "dificil" : "normal"
   );
   const preguntas = useMemo(
-    () => generarSesionPreguntasNodo(nodo, modo, configTutor),
-    [nodo, modo, configTutor]
+    () => generarSesionPreguntasNodo(nodo, modo, configTutor, weakConcepts),
+    [nodo, modo, configTutor, weakConcepts]
   );
 
   const limiteSegundos =
@@ -64,10 +74,18 @@ export function ReproductorNodo({
   const [errores, setErrores] = useState(0);
   const [usoPista, setUsoPista] = useState(false);
   const [mostrarPista, setMostrarPista] = useState(false);
+  const [mostrarAnatomia, setMostrarAnatomia] = useState(false);
   const [segundosRestantes, setSegundosRestantes] = useState(limiteSegundos);
   const [respuestaInput, setRespuestaInput] = useState("");
   const [ordenSeleccionado, setOrdenSeleccionado] = useState<string[]>([]);
   const [feedbackPaso, setFeedbackPaso] = useState<string | null>(null);
+  const [errorPendiente, setErrorPendiente] = useState<{
+    pasos: string[];
+    aciertos: number;
+    errores: number;
+  } | null>(null);
+  const [conceptosFallados, setConceptosFallados] = useState<ConceptoDebil[]>([]);
+  const [conceptosDominados, setConceptosDominados] = useState<string[]>([]);
   const [resultadoFinal, setResultadoFinal] = useState<ResultadoIntentoNodo | null>(null);
 
   useEffect(() => {
@@ -76,10 +94,14 @@ export function ReproductorNodo({
     setErrores(0);
     setUsoPista(false);
     setMostrarPista(false);
+    setMostrarAnatomia(false);
     setSegundosRestantes(limiteSegundos);
     setRespuestaInput("");
     setOrdenSeleccionado([]);
     setFeedbackPaso(null);
+    setErrorPendiente(null);
+    setConceptosFallados([]);
+    setConceptosDominados([]);
     setResultadoFinal(null);
   }, [nodo.id, modo, limiteSegundos]);
 
@@ -94,45 +116,81 @@ export function ReproductorNodo({
   const preguntaActual = preguntas[pasoIdx];
   const sinVidas = !modoPracticaInfinita && vidasRestantes <= 0 && !resultadoFinal;
 
+  const avanzarTrasPregunta = (
+    sigAciertos: number,
+    sigErrores: number,
+    falladosLista: ConceptoDebil[],
+    dominadosLista: string[]
+  ) => {
+    setFeedbackPaso(null);
+    setErrorPendiente(null);
+    setRespuestaInput("");
+    setOrdenSeleccionado([]);
+    setMostrarPista(false);
+
+    if (pasoIdx + 1 < preguntas.length) {
+      setPasoIdx((i) => i + 1);
+    } else {
+      const res = evaluarIntentoNodo({
+        previo: progresoNodo,
+        modo,
+        aciertos: sigAciertos,
+        totalPreguntas: preguntas.length,
+        errores: sigErrores,
+        usoPista,
+        dentroDeTiempo: segundosRestantes > 0,
+      });
+      if (res.aprobado) playChime();
+      else playToggle(false);
+      setResultadoFinal(res);
+      onCompletarIntento(res, nodo, falladosLista, dominadosLista);
+    }
+  };
+
   const registrarRespuesta = (esCorrecta: boolean) => {
     const sigAciertos = aciertos + (esCorrecta ? 1 : 0);
     const sigErrores = errores + (esCorrecta ? 0 : 1);
-
-    if (esCorrecta) {
-      playPop();
-      setFeedbackPaso("Correcto ✓");
-    } else {
-      playToggle(false);
-      setFeedbackPaso("Revisa el planteamiento");
-    }
-
     setAciertos(sigAciertos);
     setErrores(sigErrores);
 
-    window.setTimeout(() => {
-      setFeedbackPaso(null);
-      setRespuestaInput("");
-      setOrdenSeleccionado([]);
-      setMostrarPista(false);
+    const tagActual = preguntaActual?.conceptoTag ?? nodo.temaId;
+    let sigFallados = conceptosFallados;
+    let sigDominados = conceptosDominados;
 
-      if (pasoIdx + 1 < preguntas.length) {
-        setPasoIdx((i) => i + 1);
-      } else {
-        const res = evaluarIntentoNodo({
-          previo: progresoNodo,
-          modo,
-          aciertos: sigAciertos,
-          totalPreguntas: preguntas.length,
-          errores: sigErrores,
-          usoPista,
-          dentroDeTiempo: segundosRestantes > 0,
-        });
-        if (res.aprobado) playChime();
-        else playToggle(false);
-        setResultadoFinal(res);
-        onCompletarIntento(res, nodo);
-      }
-    }, 450);
+    if (!esCorrecta) {
+      const nuevoDebil: ConceptoDebil = {
+        conceptoId: `${nodo.materiaId}::${nodo.temaId}`,
+        materiaId: nodo.materiaId,
+        temaId: nodo.temaId,
+        etiqueta: nodo.temaTitulo,
+        nodosRestantes: 2,
+      };
+      sigFallados = [...conceptosFallados, nuevoDebil];
+      setConceptosFallados(sigFallados);
+    } else if (preguntaActual?.origenRepeticion === "concepto_debil" && tagActual) {
+      sigDominados = [...conceptosDominados, tagActual];
+      setConceptosDominados(sigDominados);
+    }
+
+    if (esCorrecta) {
+      playPop();
+      setFeedbackPaso("Correcto");
+      window.setTimeout(() => {
+        avanzarTrasPregunta(sigAciertos, sigErrores, sigFallados, sigDominados);
+      }, 450);
+    } else {
+      playToggle(false);
+      setFeedbackPaso("Revisa la solución paso a paso");
+      const pasos =
+        preguntaActual?.explicacionPasoAPaso && preguntaActual.explicacionPasoAPaso.length > 0
+          ? preguntaActual.explicacionPasoAPaso
+          : nodo.nodeSchema.stepByStepSolution;
+      setErrorPendiente({
+        pasos,
+        aciertos: sigAciertos,
+        errores: sigErrores,
+      });
+    }
   };
 
   const verificarNumerico = (e: React.FormEvent) => {
@@ -219,12 +277,74 @@ export function ReproductorNodo({
         <h2 className="text-lg font-black text-[#123850] sm:text-xl">{nodo.etiquetaCompleta}</h2>
 
         <div className="rounded-xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/10 px-3 py-2">
-          <p className="font-mono text-xs font-black text-[#123850]">
-            Método {nodo.metodo.indiceMetodo}: {nodo.metodo.tituloMetodo}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-xs font-black text-[#123850]">
+              Método {nodo.metodo.indiceMetodo}: {nodo.metodo.tituloMetodo}
+            </p>
+            <span className="rounded-md border border-[#123850]/40 bg-[#FEFEFA] px-2 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+              Escalón {nodo.etiquetaEscalon}
+            </span>
+          </div>
           <p className="font-mono text-[11px] font-bold text-[#123850]/70">
-            {nodo.metodo.formulaResumen}
+            {nodo.nodeSchema.formulaBreakdown.readableFormula}
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              playPop();
+              setMostrarAnatomia((v) => !v);
+            }}
+            className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850] hover:bg-[#D69A3F]/20"
+          >
+            <span>
+              {mostrarAnatomia
+                ? "Ocultar Anatomía de la Fórmula"
+                : "Explicación Detallada / Anatomía de la Fórmula"}
+            </span>
+          </button>
+
+          {mostrarAnatomia && (
+            <div className="mt-3 space-y-2.5 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] p-3">
+              <div className="flex items-start gap-3">
+                <div className="shrink-0">
+                  <AvatarIlustrado avatar={avatarId} size={44} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[11px] font-black text-[#123850]">
+                    Lectura en voz alta:
+                  </p>
+                  <p className="text-xs font-bold text-[#123850]/90">
+                    {nodo.nodeSchema.formulaBreakdown.spokenTranslation}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {nodo.nodeSchema.newSymbols.map((sim) => (
+                  <div
+                    key={sim.symbol}
+                    className="rounded-lg border border-[#123850]/30 bg-[#D69A3F]/10 p-2"
+                  >
+                    <p className="font-mono text-xs font-black text-[#123850]">
+                      {sim.symbol} — {sim.name} ({sim.unit})
+                    </p>
+                    <p className="text-[11px] font-medium text-[#123850]/80">{sim.meaning}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <p className="font-mono text-[11px] font-black text-[#123850]">
+                  Desglose de variables:
+                </p>
+                {nodo.nodeSchema.formulaBreakdown.variables.map((v) => (
+                  <p key={v.symbol} className="font-mono text-[11px] font-bold text-[#123850]/85">
+                    • {v.symbol} ({v.name}, [{v.siUnit}]): {v.relation}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <p className="font-mono text-[11px] font-bold text-[#123850]/70">
@@ -343,10 +463,81 @@ export function ReproductorNodo({
       ) : preguntaActual ? (
         <div className="space-y-4">
           <div className="rounded-2xl border-2 border-[#123850] bg-[#FEFEFA] p-4">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded border border-[#123850]/40 bg-[#D69A3F]/20 px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#123850]">
+                {preguntaActual.origenRepeticion === "concepto_debil"
+                  ? "Práctica Debilitada"
+                  : preguntaActual.origenRepeticion === "refuerzo_reciente"
+                    ? "Refuerzo Reciente (30%)"
+                    : preguntaActual.origenRepeticion === "repaso_historico"
+                      ? "Repaso Histórico (10%)"
+                      : "Concepto Nuevo (60%)"}
+              </span>
+              {preguntaActual.andamiajeNivel && (
+                <span className="font-mono text-[10px] font-bold text-[#123850]/70">
+                  Andamiaje {preguntaActual.andamiajeNivel}/4
+                </span>
+              )}
+            </div>
             <p className="text-sm font-black text-[#123850] sm:text-base">
               {preguntaActual.enunciado}
             </p>
           </div>
+
+          {preguntaActual.tipo === "completar_hueco" && preguntaActual.huecoOpciones && (
+            <div className="space-y-3">
+              <div className="rounded-xl border-2 border-dashed border-[#123850] bg-[#D69A3F]/10 p-3 font-mono text-sm font-black text-[#123850]">
+                {preguntaActual.huecoPrefijo}
+                <span className="mx-1 inline-block rounded border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-0.5 text-[#D69A3F]">
+                  ?
+                </span>
+                {preguntaActual.huecoSufijo}
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {preguntaActual.huecoOpciones.map((op, idx) => (
+                  <button
+                    key={`${preguntaActual.id}-h-${idx}`}
+                    type="button"
+                    disabled={Boolean(feedbackPaso)}
+                    onClick={() => registrarRespuesta(idx === preguntaActual.huecoIndiceCorrecto)}
+                    className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-4 py-3 text-left font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 hover:bg-[#D69A3F]/20"
+                  >
+                    {op}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {errorPendiente && (
+            <div className="space-y-2 rounded-2xl border-2 border-[#123850] bg-[#D69A3F]/20 p-4">
+              <p className="font-mono text-xs font-black text-[#123850]">
+                Solución paso a paso (este concepto se reforzará en tus siguientes 2 nodos):
+              </p>
+              <ul className="space-y-1">
+                {errorPendiente.pasos.map((paso, idx) => (
+                  <li key={idx} className="text-xs font-bold text-[#123850]/90">
+                    {paso}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  playPop();
+                  avanzarTrasPregunta(
+                    errorPendiente.aciertos,
+                    errorPendiente.errores,
+                    conceptosFallados,
+                    conceptosDominados
+                  );
+                }}
+                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#123850] px-4 py-1.5 font-mono text-xs font-black text-[#FEFEFA]"
+              >
+                Entendido, continuar →
+              </button>
+            </div>
+          )}
 
           {preguntaActual.tipo === "opcion_multiple" && preguntaActual.opciones && (
             <div className="grid gap-2.5 sm:grid-cols-2">

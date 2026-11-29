@@ -98,7 +98,7 @@ export function HubMaterias({
         </div>
       </SketchCard>
 
-      {/* Cuadrícula de las 12 Materias */}
+      {/* Cuadrícula de las 18 Materias */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CATALOGO_12_MATERIAS.map((materia) => {
           const nivelActivo = ultimoBloquePorMateria[materia.id] ?? 1;

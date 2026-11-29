@@ -12,7 +12,13 @@ export type MateriaId =
   | "probabilidad-estadistica"
   | "cinematica-dinamica"
   | "sistemas-senales"
-  | "electromagnetismo";
+  | "electromagnetismo"
+  | "calculo-multivariable"
+  | "ecuaciones-diferenciales"
+  | "geometria-diferencial"
+  | "algoritmos-programacion"
+  | "calculo-estocastico"
+  | "termodinamica";
 
 export interface MetaNivelBloque {
   nivel: NivelBloque;
@@ -119,6 +125,36 @@ export interface ConfigCurricularTutor {
   nodosPorTema: Record<string, number>;
   objetivoBloque: Record<string, number>;
   overridesNodo: Record<string, OverrideNodoTutor>;
+}
+
+export interface SimboloNuevoNodo {
+  symbol: string;
+  name: string;
+  spokenForm: string;
+  unit: string;
+  meaning: string;
+}
+
+export interface VariableFormulaDesglose {
+  symbol: string;
+  name: string;
+  siUnit: string;
+  relation: string;
+}
+
+export interface FormulaBreakdown {
+  latex: string;
+  readableFormula: string;
+  spokenTranslation: string;
+  variables: VariableFormulaDesglose[];
+}
+
+export interface NodeSchema {
+  conceptoUnico: string;
+  newSymbols: SimboloNuevoNodo[];
+  formulaBreakdown: FormulaBreakdown;
+  stepByStepSolution: string[];
+  spacedRepetitionTags: string[];
 }
 
 export const CONFIG_TUTOR_VACIA: ConfigCurricularTutor = {

@@ -1,3 +1,4 @@
+import { construirNodeSchemaAtomico } from "./anatomiaPedagogica";
 import { obtenerMateria, resolverTemasEfectivosBloque } from "./catalogo12Materias";
 import {
   crearPRNG,
@@ -11,9 +12,12 @@ import {
   type BloqueCurricular,
   type ConfigCurricularTutor,
   type MateriaId,
+  type NivelBloque,
+  type NodeSchema,
   type PuenteCurricular,
   type TemaCurricular,
 } from "./types";
+import type { ConceptoDebil } from "@/lib/progreso/dinamicas";
 
 export type ArcoNarrativo = "semilla" | "taller" | "condicion" | "puente" | "boss";
 
@@ -42,6 +46,9 @@ export interface DescriptorNodo {
   segundosLimiteDificil: number;
   puente?: PuenteCurricular & { materiaDestinoNombre: string };
   esCofreCierreTema: boolean;
+  nodeSchema: NodeSchema;
+  escalonPedagogico: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  etiquetaEscalon: string;
 }
 
 export interface RangoMetodoTema {
@@ -237,6 +244,16 @@ export function construirDescriptorNodo(params: {
 
   const cond = elegirCondicion(arco, rng);
   const indiceGlobalBloque = offsetGlobalTema + indiceLocalZeroBased + 1;
+  const anatomia = construirNodeSchemaAtomico({
+    materiaId,
+    nivelBloque: bloque.nivel as NivelBloque,
+    temaTitulo: tema.titulo,
+    temaLema: tema.lema,
+    subtemaTitulo: subtema.titulo,
+    subtemaLema: subtema.lema,
+    actividadTitulo: actividad.titulo,
+    indiceEnTema: indiceLocalZeroBased,
+  });
 
   return {
     id,
@@ -261,6 +278,9 @@ export function construirDescriptorNodo(params: {
     segundosLimiteDificil: arco === "condicion" ? 45 : 65,
     puente: puenteConNombre,
     esCofreCierreTema: indiceLocalZeroBased === totalTema - 1,
+    nodeSchema: anatomia.nodeSchema,
+    escalonPedagogico: anatomia.escalonPedagogico,
+    etiquetaEscalon: anatomia.etiquetaEscalon,
   };
 }
 
@@ -389,7 +409,8 @@ export function obtenerSiguienteNodoPendiente(params: {
 export function generarSesionPreguntasNodo(
   nodo: DescriptorNodo,
   modo: "normal" | "dificil",
-  configTutor: ConfigCurricularTutor = CONFIG_TUTOR_VACIA
+  configTutor: ConfigCurricularTutor = CONFIG_TUTOR_VACIA,
+  weakConcepts: ConceptoDebil[] = []
 ): PreguntaNodo[] {
   return generarPreguntasPorMateria({
     nodoId: nodo.id,
@@ -399,5 +420,8 @@ export function generarSesionPreguntasNodo(
     metodo: nodo.metodo,
     modo,
     override: configTutor.overridesNodo[nodo.id],
+    nodeSchema: nodo.nodeSchema,
+    escalonPedagogico: nodo.escalonPedagogico,
+    weakConcepts,
   });
 }

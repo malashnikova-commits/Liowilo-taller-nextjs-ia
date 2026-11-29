@@ -1,5 +1,6 @@
 import { MATERIAS_1_A_6 } from "./datosMaterias1a6";
 import { MATERIAS_7_A_12 } from "./datosMaterias7a12";
+import { MATERIAS_13_A_18 } from "./datosMaterias13a18";
 import {
   CONFIG_TUTOR_VACIA,
   type BloqueCurricular,
@@ -9,10 +10,39 @@ import {
   type TemaCurricular,
 } from "./types";
 
-export const CATALOGO_12_MATERIAS: MateriaCurricular[] = [
+const ORDEN_DIFICULTAD_MATERIAS: Record<MateriaId, number> = {
+  aritmetica: 1,
+  algebra: 2,
+  geometria: 3,
+  trigonometria: 4,
+  "logaritmos-funciones": 5,
+  "algoritmos-programacion": 6,
+  "probabilidad-estadistica": 7,
+  "derivadas-integrales": 8,
+  "cinematica-dinamica": 9,
+  termodinamica: 10,
+  "calculo-multivariable": 11,
+  "ecuaciones-diferenciales": 12,
+  electromagnetismo: 13,
+  "sistemas-senales": 14,
+  "analisis-matematico": 15,
+  topologia: 16,
+  "geometria-diferencial": 17,
+  "calculo-estocastico": 18,
+};
+
+export const CATALOGO_MATERIAS: MateriaCurricular[] = [
   ...MATERIAS_1_A_6,
   ...MATERIAS_7_A_12,
-];
+  ...MATERIAS_13_A_18,
+]
+  .map((materia) => ({
+    ...materia,
+    orden: ORDEN_DIFICULTAD_MATERIAS[materia.id] ?? materia.orden,
+  }))
+  .sort((a, b) => a.orden - b.orden);
+
+export const CATALOGO_12_MATERIAS: MateriaCurricular[] = CATALOGO_MATERIAS;
 
 // Expansión >= 7x: cada tema se divide en 7 u 8 métodos de resolución (10 a 50 nodos por método)
 export const FACTOR_ESCALA_METODOS = 7;

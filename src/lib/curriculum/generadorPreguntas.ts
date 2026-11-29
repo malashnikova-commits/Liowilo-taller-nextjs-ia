@@ -1,7 +1,18 @@
+import type { ConceptoDebil } from "@/lib/progreso/dinamicas";
 import type { MetodoResolucion } from "./metodosResolucion";
-import type { MateriaId, OverrideNodoTutor } from "./types";
+import type { MateriaId, NodeSchema, OverrideNodoTutor } from "./types";
 
-export type TipoPregunta = "opcion_multiple" | "numerico" | "ordenar_pasos";
+export type TipoPregunta =
+  | "opcion_multiple"
+  | "completar_hueco"
+  | "numerico"
+  | "ordenar_pasos";
+
+export type OrigenRepeticion =
+  | "nuevo"
+  | "refuerzo_reciente"
+  | "repaso_historico"
+  | "concepto_debil";
 
 export interface PreguntaNodo {
   id: string;
@@ -15,6 +26,14 @@ export interface PreguntaNodo {
   unidad?: string;
   pasosOrdenCorrecto?: string[];
   pasosDesordenados?: string[];
+  huecoPrefijo?: string;
+  huecoSufijo?: string;
+  huecoOpciones?: string[];
+  huecoIndiceCorrecto?: number;
+  origenRepeticion?: OrigenRepeticion;
+  andamiajeNivel?: 1 | 2 | 3 | 4;
+  conceptoTag?: string;
+  explicacionPasoAPaso?: string[];
 }
 
 export function hashSemilla(texto: string): number {
@@ -439,6 +458,157 @@ function generarPreguntasConversionAngular(
   }
 }
 
+function crearCompletarHuecoDesdeSchema(
+  nodoId: string,
+  nodeSchema: NodeSchema | undefined,
+  rng: () => number
+): PreguntaNodo {
+  const formula = nodeSchema?.formulaBreakdown.readableFormula ?? "Δ = final - inicial";
+  const simbolos = nodeSchema?.newSymbols ?? [];
+  const variable = nodeSchema?.formulaBreakdown.variables[0];
+  const sim = simbolos[0];
+
+  if (variable) {
+    const correcta = variable.symbol;
+    const distractores = ["0", "π", "∞"].filter((d) => d !== correcta);
+    const unicos = Array.from(new Set([correcta, ...distractores])).slice(0, 4);
+    const huecoOpciones = barajar(unicos, rng);
+    return {
+      id: `${nodoId}-hueco`,
+      tipo: "completar_hueco",
+      enunciado: `Completa el hueco con el símbolo que representa "${variable.name}" (${variable.siUnit}) en la fórmula:`,
+      pista: variable.relation,
+      huecoPrefijo: `${formula}  →  [ `,
+      huecoSufijo: ` ] = ${variable.name}`,
+      huecoOpciones,
+      huecoIndiceCorrecto: huecoOpciones.indexOf(correcta),
+      origenRepeticion: "nuevo",
+      andamiajeNivel: 2,
+      conceptoTag: nodeSchema?.conceptoUnico,
+      explicacionPasoAPaso: nodeSchema?.stepByStepSolution ?? [variable.relation],
+    };
+  }
+
+  const correcta = sim?.symbol ?? "Δ";
+  const opciones = barajar([correcta, "?", "0", "1"], rng);
+  return {
+    id: `${nodoId}-hueco`,
+    tipo: "completar_hueco",
+    enunciado: "Completa el hueco con el símbolo matemático correcto:",
+    pista: sim?.meaning ?? "Identifica el símbolo en el glosario.",
+    huecoPrefijo: "Símbolo clave: [ ",
+    huecoSufijo: ` ] (${sim?.spokenForm ?? "cambio"})`,
+    huecoOpciones: opciones,
+    huecoIndiceCorrecto: opciones.indexOf(correcta),
+    origenRepeticion: "nuevo",
+    andamiajeNivel: 2,
+    explicacionPasoAPaso: nodeSchema?.stepByStepSolution ?? [
+      sim?.meaning ?? "Revisa el glosario de símbolos del nodo.",
+    ],
+  };
+}
+
+function crearPreguntaRepasoHistorico(
+  nodoId: string,
+  materiaId: MateriaId,
+  rng: () => number
+): PreguntaNodo {
+  const a = entero(rng, 3, 9);
+  const b = entero(rng, 2, 6);
+  const prod = a * b;
+  return {
+    id: `${nodoId}-hist`,
+    tipo: "numerico",
+    enunciado: `[Repaso Histórico] Base aritmética rápida para ${materiaId}: calcula ${a} × ${b} + 4.`,
+    pista: "Multiplica primero y luego suma 4 unidades.",
+    respuestaNumerica: prod + 4,
+    tolerancia: 0.01,
+    unidad: "u",
+    origenRepeticion: "repaso_historico",
+    andamiajeNivel: 4,
+    conceptoTag: "repaso-base-aritmetica",
+    explicacionPasoAPaso: [
+      `Paso 1: Multiplica ${a} × ${b} = ${prod}.`,
+      `Paso 2: Suma 4 al resultado: ${prod} + 4 = ${prod + 4}.`,
+    ],
+  };
+}
+
+function crearPreguntaConceptoDebil(
+  nodoId: string,
+  debil: ConceptoDebil,
+  rng: () => number
+): PreguntaNodo {
+  const x = entero(rng, 2, 8);
+  const y = entero(rng, 3, 7);
+  const resp = x * 2 + y;
+  return {
+    id: `${nodoId}-debil-${debil.conceptoId}`,
+    tipo: "numerico",
+    enunciado: `[Práctica Debilitada · ${debil.etiqueta}] Evalúa la variante numérica: 2·(${x}) + ${y}.`,
+    pista: `Refuerzo automático del concepto previo (${debil.etiqueta}). Multiplica primero 2 × ${x}.`,
+    respuestaNumerica: resp,
+    tolerancia: 0.01,
+    unidad: "u",
+    origenRepeticion: "concepto_debil",
+    andamiajeNivel: 4,
+    conceptoTag: debil.conceptoId,
+    explicacionPasoAPaso: [
+      `Paso 1: Sustituye el valor dado x = ${x} en 2·x + ${y}.`,
+      `Paso 2: Calcula 2 × ${x} = ${2 * x}.`,
+      `Paso 3: Suma ${2 * x} + ${y} = ${resp}.`,
+    ],
+  };
+}
+
+function ensamblarSesionAndamiada(params: {
+  nodoId: string;
+  materiaId: MateriaId;
+  p1: PreguntaNodo;
+  p2: PreguntaNodo;
+  p3: PreguntaNodo;
+  nodeSchema?: NodeSchema;
+  weakConcepts?: ConceptoDebil[];
+  rng: () => number;
+}): PreguntaNodo[] {
+  const { nodoId, materiaId, p1, p2, p3, nodeSchema, weakConcepts, rng } = params;
+  const pasosDefecto = nodeSchema?.stepByStepSolution ?? [p1.pista];
+
+  const q1NuevoReconocimiento: PreguntaNodo = {
+    ...p1,
+    origenRepeticion: "nuevo",
+    andamiajeNivel: 1,
+    conceptoTag: nodeSchema?.conceptoUnico ?? p1.id,
+    explicacionPasoAPaso: [p1.pista, ...pasosDefecto].slice(0, 4),
+  };
+
+  const q2NuevoHueco = crearCompletarHuecoDesdeSchema(nodoId, nodeSchema, rng);
+
+  const q3NuevoOrdenar: PreguntaNodo = {
+    ...p3,
+    origenRepeticion: "nuevo",
+    andamiajeNivel: 3,
+    conceptoTag: nodeSchema?.conceptoUnico ?? p3.id,
+    explicacionPasoAPaso: p3.pasosOrdenCorrecto ?? pasosDefecto,
+  };
+
+  const q4RefuerzoReciente: PreguntaNodo = {
+    ...p2,
+    origenRepeticion: "refuerzo_reciente",
+    andamiajeNivel: 4,
+    conceptoTag: nodeSchema?.spacedRepetitionTags[0] ?? `${materiaId}-refuerzo`,
+    explicacionPasoAPaso: [p2.pista, ...pasosDefecto].slice(0, 4),
+  };
+
+  const q5Repaso =
+    weakConcepts && weakConcepts.length > 0
+      ? crearPreguntaConceptoDebil(nodoId, weakConcepts[0], rng)
+      : crearPreguntaRepasoHistorico(nodoId, materiaId, rng);
+
+  // 60% Nuevo (3), 20-30% Refuerzo Reciente (1), 10-20% Repaso Histórico / WeakConcept (1) = 5 preguntas
+  return [q1NuevoReconocimiento, q2NuevoHueco, q3NuevoOrdenar, q4RefuerzoReciente, q5Repaso];
+}
+
 export function generarPreguntasPorMateria(params: {
   nodoId: string;
   materiaId: MateriaId;
@@ -447,8 +617,21 @@ export function generarPreguntasPorMateria(params: {
   metodo?: MetodoResolucion;
   modo: "normal" | "dificil";
   override?: OverrideNodoTutor;
+  nodeSchema?: NodeSchema;
+  escalonPedagogico?: number;
+  weakConcepts?: ConceptoDebil[];
 }): PreguntaNodo[] {
-  const { nodoId, materiaId, nivelBloque, temaTitulo, metodo, modo, override } = params;
+  const {
+    nodoId,
+    materiaId,
+    nivelBloque,
+    temaTitulo,
+    metodo,
+    modo,
+    override,
+    nodeSchema,
+    weakConcepts,
+  } = params;
   const esDificil = modo === "dificil";
   const rng = crearPRNG(hashSemilla(`${nodoId}::${modo}`));
   const escala = esDificil ? 2 : 1;
@@ -456,8 +639,17 @@ export function generarPreguntasPorMateria(params: {
 
   if (metodo && materiaId === "trigonometria") {
     const especificas = generarPreguntasConversionAngular(nodoId, metodo, esDificil, rng);
-    if (especificas) {
-      return especificas;
+    if (especificas && especificas.length >= 3) {
+      return ensamblarSesionAndamiada({
+        nodoId,
+        materiaId,
+        p1: especificas[0],
+        p2: especificas[1],
+        p3: especificas[2],
+        nodeSchema,
+        weakConcepts,
+        rng,
+      });
     }
   }
 
@@ -933,6 +1125,222 @@ export function generarPreguntasPorMateria(params: {
       );
       break;
     }
+
+    case "algoritmos-programacion": {
+      const n = entero(rng, 4, 10 * escala);
+      const suma = (n * (n + 1)) / 2;
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} En un arreglo indexado desde 0 con ${n} elementos, ¿qué índice tiene el último elemento?`,
+        String(n - 1),
+        [String(n), String(n + 1), "0"],
+        "Si empiezas a contar desde 0, el último lugar siempre es n - 1.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Un ciclo suma los enteros del 1 al ${n} uno por uno. ¿Cuál es el valor final del acumulador?`,
+        pista: "Puedes sumar en parejas o usar n·(n + 1) / 2.",
+        respuestaNumerica: suma,
+        tolerancia: 0.01,
+        unidad: "pasos",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para ejecutar una búsqueda binaria en una lista ordenada:",
+        [
+          "Verificar que la lista esté ordenada de menor a mayor",
+          "Comparar el valor buscado con el elemento del centro",
+          "Descartar la mitad izquierda o derecha según la comparación",
+          "Repetir hasta encontrar el valor o agotar el rango",
+        ],
+        "Primero orden, luego centro, descarte de la mitad y repetición.",
+        rng
+      );
+      break;
+    }
+
+    case "termodinamica": {
+      const tempC = entero(rng, 10, 45 * escala);
+      const tempK = tempC + 273.15;
+      const q = entero(rng, 200, 500) * escala;
+      const w = entero(rng, 40, 150) * escala;
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Convierte ${tempC} °C a escala absoluta Kelvin (K = °C + 273.15):`,
+        `${tempK.toFixed(2)} K`,
+        [`${(tempC + 200).toFixed(2)} K`, `${(tempC - 273.15).toFixed(2)} K`, `${tempC} K`],
+        "Suma exactamente 273.15 a la temperatura en grados Celsius.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Un gas absorbe Q = ${q} J de calor y realiza W = ${w} J de trabajo al expandirse. Calcula ΔU = Q - W (en J).`,
+        pista: "Primera Ley de la Termodinámica: resta el trabajo que sale al calor que entra.",
+        respuestaNumerica: q - w,
+        tolerancia: 0.1,
+        unidad: "J",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para aplicar la Primera Ley ΔU = Q - W sin errores de signo:",
+        [
+          "Convertir las temperaturas a Kelvin (K = °C + 273.15)",
+          "Identificar si entra calor (Q > 0) o sale calor (Q < 0)",
+          "Identificar si el gas se expande (W > 0) o se comprime (W < 0)",
+          "Calcular ΔU = Q - W conservando unidades en Joules",
+        ],
+        "Primero escala absoluta, luego signos de Q y W, y al final la resta.",
+        rng
+      );
+      break;
+    }
+
+    case "calculo-multivariable": {
+      const a = entero(rng, 2, 6 * escala);
+      const b = entero(rng, 2, 5 * escala);
+      const x0 = entero(rng, 1, 4);
+      const y0 = entero(rng, 1, 4);
+      const dfdx = 2 * a * x0;
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Dada f(x, y) = ${a}x² + ${b}y, ¿cuál es su derivada parcial respecto a x (∂f/∂x)?`,
+        `${2 * a}x`,
+        [`${2 * a}x + ${b}`, `${b}`, `${a}x²`],
+        "Al derivar respecto a x, el término con y se trata como constante y su derivada es 0.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Evalúa la pendiente ∂f/∂x de f(x, y) = ${a}x² + ${b}y en el punto (${x0}, ${y0}).`,
+        pista: `Sustituye x = ${x0} en la derivada parcial ${2 * a}x.`,
+        respuestaNumerica: dfdx,
+        tolerancia: 0.01,
+        unidad: "u",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para encontrar el vector gradiente ∇f en un punto (x₀, y₀):",
+        [
+          "Calcular ∂f/∂x tratando a y como una constante fija",
+          "Calcular ∂f/∂y tratando a x como una constante fija",
+          "Evaluar ambas derivadas parciales en el punto (x₀, y₀)",
+          "Escribir el vector gradiente ordenado (∂f/∂x, ∂f/∂y)",
+        ],
+        "Primero parciales por separado, luego evaluación y armado del vector.",
+        rng
+      );
+      break;
+    }
+
+    case "ecuaciones-diferenciales": {
+      const k = entero(rng, 2, 6);
+      const y0 = entero(rng, 3, 10 * escala);
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Para la EDO dy/dt = ${k}·y con y(0) = ${y0}, ¿cuál es la solución exacta?`,
+        `${y0}·e^(${k}t)`,
+        [`${y0} + ${k}t`, `${k}·e^(${y0}t)`, `${y0}·e^(-${k}t)`],
+        "La derivada de e^(kt) es k·e^(kt), y en t = 0 vale 1 dejando y(0) = y₀.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `En el campo de pendientes dy/dt = ${k}·y - ${y0}, ¿qué pendiente tiene la curva al pasar por y = 2?`,
+        pista: "Sustituye y = 2 directamente en la expresión de dy/dt.",
+        respuestaNumerica: k * 2 - y0,
+        tolerancia: 0.01,
+        unidad: "u/s",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para resolver una EDO separable dy/dt = k·y:",
+        [
+          "Separar variables dejando y con dy y t con dt: dy/y = k dt",
+          "Integrar ambos lados para obtener ln|y| = k·t + C₁",
+          "Aplicar exponencial para despejar y(t) = C·e^(kt)",
+          "Usar la condición inicial y(0) = y₀ para fijar C",
+        ],
+        "Separar, integrar, despejar con exponencial y aplicar condición inicial.",
+        rng
+      );
+      break;
+    }
+
+    case "geometria-diferencial": {
+      const r = entero(rng, 2, 10 * escala);
+      const kappa = Math.round((1 / r) * 1000) / 1000;
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} ¿Cuál es la curvatura κ de una línea recta en el plano?`,
+        "0 (no se dobla)",
+        ["1", "∞", "-1"],
+        "La curvatura mide qué tanto gira el vector tangente; una recta nunca gira.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Calcula la curvatura κ = 1/R (en m⁻¹) de una pista circular de radio R = ${r} m.`,
+        pista: `Divide 1 entre el radio R = ${r} (redondea a 3 decimales si es necesario).`,
+        respuestaNumerica: kappa,
+        tolerancia: 0.01,
+        unidad: "m⁻¹",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para calcular el vector tangente unitario T(t) de una curva r(t):",
+        [
+          "Derivar cada componente de r(t) para obtener la velocidad r'(t)",
+          "Calcular la rapidez ||r'(t)|| con raíz de suma de cuadrados",
+          "Dividir el vector r'(t) entre su norma ||r'(t)||",
+          "Comprobar que la magnitud resultante de T(t) sea exactamente 1",
+        ],
+        "Derivar posición, medir rapidez, dividir y verificar norma unitaria.",
+        rng
+      );
+      break;
+    }
+
+    case "calculo-estocastico": {
+      const t = entero(rng, 4, 16);
+      const dt = 0.01;
+      const sqrtDt = 0.1;
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} En el cálculo de Itô, ¿a qué equivale el cuadrado del incremento browniano (dW_t)²?`,
+        "dt (el paso de tiempo)",
+        ["0", "dt²", "dW_t"],
+        "Porque la desviación estándar escala como √dt, su cuadrado escala como dt.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Si un movimiento browniano estándar W_t parte de W₀ = 0, ¿cuál es la varianza Var(W_${t}) en t = ${t} s?`,
+        pista: "Para W_t ~ Normal(0, t), la varianza es igual al tiempo transcurrido t.",
+        respuestaNumerica: t,
+        tolerancia: 0.01,
+        unidad: "s",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        `Ordena los pasos para escalar un salto aleatorio en Euler-Maruyama (Δt = ${dt}, √Δt = ${sqrtDt}):`,
+        [
+          "Generar un número aleatorio estándar Z con media 0 y varianza 1",
+          "Calcular la raíz cuadrada del paso de tiempo √Δt",
+          "Multiplicar la volatilidad σ por √Δt · Z para el término difusivo",
+          "Sumar el término determinista μ·Δt al estado actual Xₙ",
+        ],
+        "Primero muestrear Z, escalar por √Δt (nunca por Δt) y sumar deriva + difusión.",
+        rng
+      );
+      break;
+    }
   }
 
   if (override?.enunciado?.trim()) {
@@ -961,8 +1369,14 @@ export function generarPreguntasPorMateria(params: {
     }
   }
 
-  const rotacion = ((metodo?.indiceMetodo ?? 1) + nivelBloque) % 3;
-  if (rotacion === 1) return [p2, p1, p3];
-  if (rotacion === 2) return [p1, p3, p2];
-  return [p1, p2, p3];
+  return ensamblarSesionAndamiada({
+    nodoId,
+    materiaId,
+    p1,
+    p2,
+    p3,
+    nodeSchema,
+    weakConcepts,
+    rng,
+  });
 }
