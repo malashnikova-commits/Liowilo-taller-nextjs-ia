@@ -1,5 +1,11 @@
 "use client";
 
+import type { MateriaId, NivelBloque } from "@/lib/curriculum/types";
+import {
+  crearDinamicasDesdeCero,
+  type EstadoDinamicasUsuario,
+} from "@/lib/progreso/dinamicas";
+import type { MapaProgresoNodos } from "@/lib/progreso/reglasMedallas";
 import { getSupabase, supabaseConfigurado } from "@/lib/supabase";
 
 export type RolPlataforma = "alumnado" | "tutor";
@@ -35,6 +41,10 @@ export interface ProgresoUsuario {
   apuntes: string;
   entregas: EntregaAlumno[];
   updatedAt: string;
+  nodosUniversitarios?: MapaProgresoNodos;
+  dinamicas?: EstadoDinamicasUsuario;
+  ultimaMateriaId?: MateriaId;
+  ultimoBloquePorMateria?: Partial<Record<MateriaId, NivelBloque>>;
 }
 
 interface RegistroLocalUsuario {
@@ -139,6 +149,20 @@ export function crearProgresoDesdeCero(userId: string): ProgresoUsuario {
     apuntes: "",
     entregas: [],
     updatedAt: new Date().toISOString(),
+    nodosUniversitarios: {},
+    dinamicas: crearDinamicasDesdeCero(),
+    ultimaMateriaId: "aritmetica",
+    ultimoBloquePorMateria: {},
+  };
+}
+
+export function asegurarProgresoUniversitario(progreso: ProgresoUsuario): ProgresoUsuario {
+  return {
+    ...progreso,
+    nodosUniversitarios: progreso.nodosUniversitarios ?? {},
+    dinamicas: progreso.dinamicas ?? crearDinamicasDesdeCero(),
+    ultimaMateriaId: progreso.ultimaMateriaId ?? "aritmetica",
+    ultimoBloquePorMateria: progreso.ultimoBloquePorMateria ?? {},
   };
 }
 

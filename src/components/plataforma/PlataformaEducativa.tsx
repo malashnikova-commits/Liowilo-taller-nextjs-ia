@@ -6,14 +6,38 @@ import { DialCirculoUnitario } from "@/components/evaluacion/DialCirculoUnitario
 import { DoodleDivider } from "@/components/sketch/DoodleDivider";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
+import { HubMaterias } from "@/components/universidad/HubMaterias";
+import { VistaBloqueMateria } from "@/components/universidad/VistaBloqueMateria";
 import { TarjetaAlumno } from "@/components/TarjetaAlumno";
 import type { Alumno } from "@/lib/alumno-tipos";
-import { crearProgresoDesdeCero, type EntregaAlumno, type ProgresoUsuario } from "@/lib/auth";
+import {
+  asegurarProgresoUniversitario,
+  crearProgresoDesdeCero,
+  type EntregaAlumno,
+  type ProgresoUsuario,
+} from "@/lib/auth";
+import type { DescriptorNodo } from "@/lib/curriculum/generadorNodos";
+import {
+  CONFIG_TUTOR_VACIA,
+  type ConfigCurricularTutor,
+  type MateriaId,
+  type NivelBloque,
+} from "@/lib/curriculum/types";
+import {
+  aplicarResultadoEnDinamicas,
+  crearDinamicasDesdeCero,
+  reclamarCofreTema,
+  registrarActividadDiaria,
+  type TareaSecundariaPersonalizada,
+} from "@/lib/progreso/dinamicas";
+import type { ResultadoIntentoNodo } from "@/lib/progreso/reglasMedallas";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 import {
+  cargarConfigCurricularLocal,
   cargarProgresoLocal,
   exportarRespaldoJSON,
   guardarAdjuntoIDB,
+  guardarConfigCurricularLocal,
   guardarEntregaLocal,
   guardarRespaldoEnCarpetaDispositivo,
   guardarTrabajoLocal,
@@ -29,23 +53,23 @@ import {
 } from "@/lib/storage/powershellBridge";
 import { useAutoSave } from "@/lib/storage/useAutoSave";
 
-type TabPlataforma = "aula" | "ruta" | "muro";
-
-const NODOS_RUTA = [
-  { id: "n1", titulo: "Entorno y Fork", xp: 50 },
-  { id: "n2", titulo: "Node.js fuera del navegador", xp: 70 },
-  { id: "n3", titulo: "Next.js + Tailwind Sketch", xp: 90 },
-  { id: "n4", titulo: "Diseño asistido con v0", xp: 100 },
-  { id: "n5", titulo: "OpenCode + Supabase MCP", xp: 130 },
-];
+type TabPlataforma = "campus" | "aula" | "muro";
 
 export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   const { usuario, setEstadoGuardado } = useAuth();
 
-  const [tab, setTab] = useState<TabPlataforma>("aula");
+  const [tab, setTab] = useState<TabPlataforma>("campus");
   const [progreso, setProgreso] = useState<ProgresoUsuario | null>(null);
   const [trabajos, setTrabajos] = useState<TrabajoPublicado[]>([]);
   const [entregasGlobales, setEntregasGlobales] = useState<EntregaAlumno[]>([]);
+
+  // Campus universitario 12×6
+  const [materiaSeleccionada, setMateriaSeleccionada] = useState<MateriaId | null>(null);
+  const [bloqueSeleccionado, setBloqueSeleccionado] = useState<NivelBloque>(1);
+  const [configTutor, setConfigTutor] = useState<ConfigCurricularTutor>(CONFIG_TUTOR_VACIA);
+  const [tareasPersonalizadas, setTareasPersonalizadas] = useState<TareaSecundariaPersonalizada[]>(
+    []
+  );
 
   // Ajustes híbridos / PowerShell (contraídos por defecto)
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
@@ -75,9 +99,6 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   // Buscador del Muro
   const [busquedaMuro, setBusquedaMuro] = useState("");
 
-  // Detalle contraíble de nodo
-  const [nodoAbiertoId, setNodoAbiertoId] = useState<string | null>(null);
-
   const importRef = useRef<HTMLInputElement | null>(null);
 
   // Detección automática de entorno local vs enlace público
@@ -85,6 +106,9 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     const local = esEntornoLocalNavegador();
     setEsEntornoLocal(local);
     if (!local) setUsarBancoPS(false);
+    const cfg = cargarConfigCurricularLocal();
+    setConfigTutor(cfg.configTutor);
+    setTareasPersonalizadas(cfg.tareasPersonalizadas);
   }, []);
 
   // Hidratación desde IndexedDB / localStorage aislada por userId
@@ -100,10 +124,15 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       ]);
       if (cancelado) return;
 
-      setProgreso(prog ?? crearProgresoDesdeCero(usuario.userId));
+      const base = asegurarProgresoUniversitario(prog ?? crearProgresoDesdeCero(usuario.userId));
+      const hoy = new Date().toISOString().slice(0, 10);
+      setProgreso({
+        ...base,
+        dinamicas: registrarActividadDiaria(base.dinamicas ?? crearDinamicasDesdeCero(), hoy),
+      });
       setTrabajos(trabs);
       setEntregasGlobales(ents);
-      setFechaTrabajo(new Date().toISOString().slice(0, 10));
+      setFechaTrabajo(hoy);
     };
 
     void cargar();
@@ -281,26 +310,93 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     playChime();
   };
 
-  const alternarNodo = (nodoId: string, xpNodo: number) => {
-    const ya = progreso.nodosCompletados.includes(nodoId);
-    const siguientes = ya
-      ? progreso.nodosCompletados.filter((id) => id !== nodoId)
-      : [...progreso.nodosCompletados, nodoId];
-    const nuevoXp = Math.max(0, progreso.xp + (ya ? -xpNodo : xpNodo));
-    const nuevoAngulo = Math.min(
-      360,
-      Math.round((siguientes.length / NODOS_RUTA.length) * 360)
-    );
+  const nodosUni = progreso.nodosUniversitarios ?? {};
+  const dinamicasUni = progreso.dinamicas ?? crearDinamicasDesdeCero();
+  const totalMedallasGlobales = Object.values(nodosUni).reduce((acc, r) => acc + r.medallas, 0);
+  const totalNodosUniCompletados = Object.values(nodosUni).filter((r) => r.medallas > 0).length;
 
-    if (ya) playToggle(false);
-    else playChime();
-
-    setProgreso({
-      ...progreso,
-      nodosCompletados: siguientes,
-      xp: nuevoXp,
-      anguloGrados: nuevoAngulo,
+  const actualizarConfigTutor = (nueva: ConfigCurricularTutor) => {
+    setConfigTutor(nueva);
+    guardarConfigCurricularLocal({
+      configTutor: nueva,
+      tareasPersonalizadas,
       updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const agregarTareaPersonalizada = (tarea: TareaSecundariaPersonalizada) => {
+    const siguientes = [...tareasPersonalizadas, tarea];
+    setTareasPersonalizadas(siguientes);
+    guardarConfigCurricularLocal({
+      configTutor,
+      tareasPersonalizadas: siguientes,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const manejarResultadoNodo = (resultado: ResultadoIntentoNodo, nodo: DescriptorNodo) => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      const mapaNuevo = {
+        ...(actual.nodosUniversitarios ?? {}),
+        [nodo.id]: resultado.nuevoRegistro,
+      };
+      const nuevasDinamicas = aplicarResultadoEnDinamicas(
+        actual.dinamicas ?? crearDinamicasDesdeCero(),
+        resultado,
+        nodo
+      );
+      const completadosLista =
+        resultado.aprobado && !actual.nodosCompletados.includes(nodo.id)
+          ? [...actual.nodosCompletados, nodo.id]
+          : actual.nodosCompletados;
+
+      return {
+        ...actual,
+        xp: actual.xp + resultado.xpGanado,
+        nodosCompletados: completadosLista,
+        nodosUniversitarios: mapaNuevo,
+        dinamicas: nuevasDinamicas,
+        ultimaMateriaId: nodo.materiaId,
+        ultimoBloquePorMateria: {
+          ...(actual.ultimoBloquePorMateria ?? {}),
+          [nodo.materiaId]: nodo.nivelBloque as NivelBloque,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const manejarReclamarCofre = (claveTema: string) => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      const res = reclamarCofreTema(actual.dinamicas ?? crearDinamicasDesdeCero(), claveTema);
+      if (!res.reclamadoAhora) return prev;
+      playChime();
+      return {
+        ...actual,
+        xp: actual.xp + res.xpExtra,
+        dinamicas: res.dinamicas,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const alternarPracticaInfinita = () => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      const din = actual.dinamicas ?? crearDinamicasDesdeCero();
+      return {
+        ...actual,
+        dinamicas: {
+          ...din,
+          modoPracticaInfinita: !din.modoPracticaInfinita,
+        },
+        updatedAt: new Date().toISOString(),
+      };
     });
   };
 
@@ -320,7 +416,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                 {usuario.avatar} {usuario.alias}
               </h1>
               <p className="font-mono text-xs font-bold text-[#123850]/70">
-                {progreso.xp} XP · {progreso.nodosCompletados.length}/{NODOS_RUTA.length} nodos
+                {progreso.xp} XP · {totalNodosUniCompletados} nodos · {totalMedallasGlobales} ★
               </p>
             </div>
           </div>
@@ -455,8 +551,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       <nav aria-label="Secciones de la plataforma" className="flex flex-wrap gap-2.5">
         {(
           [
+            { id: "campus", label: "🎓 Campus (12 Materias)" },
             { id: "aula", label: "📚 Aula y Trabajos" },
-            { id: "ruta", label: "🗺️ Ruta de Nodos" },
             { id: "muro", label: "🧱 Muro del Taller" },
           ] as { id: TabPlataforma; label: string }[]
         ).map((item) => (
@@ -728,74 +824,56 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         </div>
       )}
 
-      {/* FOCO 2: RUTA DE NODOS (arranca en 0 para cada cuenta nueva) */}
-      {tab === "ruta" && (
-        <SketchCard variant="principal" className="p-6">
-          <div className="flex flex-col items-center gap-3">
-            {NODOS_RUTA.map((nodo, idx) => {
-              const hecho = progreso.nodosCompletados.includes(nodo.id);
-              const previoHecho =
-                idx === 0 || progreso.nodosCompletados.includes(NODOS_RUTA[idx - 1].id);
-              const abierto = nodoAbiertoId === nodo.id;
-
-              return (
-                <div key={nodo.id} className="flex w-full max-w-md flex-col items-center">
-                  <button
-                    type="button"
-                    disabled={!previoHecho}
-                    onClick={() => {
-                      const sig = abierto ? null : nodo.id;
-                      playToggle(Boolean(sig));
-                      setNodoAbiertoId(sig);
-                    }}
-                    aria-expanded={abierto}
-                    className={`flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-[3px] border-[#123850] font-mono text-lg font-black shadow-[0_4px_0_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                      hecho
-                        ? "bg-[#D69A3F] text-[#123850]"
-                        : previoHecho
-                          ? "bg-[#FEFEFA] text-[#123850] ring-4 ring-[#D69A3F]"
-                          : "border-dashed bg-[#FEFEFA] text-[#123850]/70"
-                    }`}
-                  >
-                    {hecho ? "✅" : previoHecho ? "⭐" : "🔒"}
-                  </button>
-
-                  <p className="mt-1.5 text-center text-xs font-black text-[#123850]">
-                    {nodo.titulo}
-                  </p>
-
-                  {abierto && (
-                    <div className="mt-2 flex w-full items-center justify-between rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-4 py-2.5">
-                      <span className="font-mono text-xs font-black">+{nodo.xp} XP</span>
-                      <button
-                        type="button"
-                        onClick={() => alternarNodo(nodo.id, nodo.xp)}
-                        className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-3 py-1 font-mono text-xs font-black"
-                      >
-                        {hecho ? "Desmarcar" : "Completar"}
-                      </button>
-                    </div>
-                  )}
-
-                  {idx < NODOS_RUTA.length - 1 && (
-                    <svg className="my-1 h-6 w-8" viewBox="0 0 32 24" fill="none" aria-hidden="true">
-                      <line
-                        x1="16"
-                        y1="0"
-                        x2="16"
-                        y2="24"
-                        stroke={hecho ? "#D69A3F" : "#123850"}
-                        strokeWidth="2.5"
-                        strokeDasharray="4 4"
-                      />
-                    </svg>
-                  )}
-                </div>
+      {/* FOCO 2: CAMPUS UNIVERSITARIO (12 MATERIAS × 6 BLOQUES) */}
+      {tab === "campus" &&
+        (materiaSeleccionada ? (
+          <VistaBloqueMateria
+            materiaId={materiaSeleccionada}
+            nivelBloque={bloqueSeleccionado}
+            esTutor={esTutor}
+            mapaNodos={nodosUni}
+            dinamicas={dinamicasUni}
+            configTutor={configTutor}
+            tareasPersonalizadas={tareasPersonalizadas}
+            onVolverHub={() => setMateriaSeleccionada(null)}
+            onCambiarBloque={(nivel) => {
+              setBloqueSeleccionado(nivel);
+              setProgreso((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      ultimoBloquePorMateria: {
+                        ...(prev.ultimoBloquePorMateria ?? {}),
+                        [materiaSeleccionada]: nivel,
+                      },
+                    }
+                  : prev
               );
-            })}
-          </div>
-        </SketchCard>
-      )}
+            }}
+            onCambiarMateria={(nuevaMateria) => {
+              setMateriaSeleccionada(nuevaMateria);
+              setBloqueSeleccionado(
+                progreso.ultimoBloquePorMateria?.[nuevaMateria] ?? 1
+              );
+            }}
+            onCompletarIntento={manejarResultadoNodo}
+            onReclamarCofre={manejarReclamarCofre}
+            onTogglePracticaInfinita={alternarPracticaInfinita}
+            onActualizarConfigTutor={actualizarConfigTutor}
+            onAgregarTareaPersonalizada={agregarTareaPersonalizada}
+          />
+        ) : (
+          <HubMaterias
+            mapaNodos={nodosUni}
+            configTutor={configTutor}
+            ultimaMateriaId={progreso.ultimaMateriaId ?? "aritmetica"}
+            ultimoBloquePorMateria={progreso.ultimoBloquePorMateria ?? {}}
+            onSeleccionarMateria={(matId, nivel) => {
+              setMateriaSeleccionada(matId);
+              setBloqueSeleccionado(nivel);
+            }}
+          />
+        ))}
 
       {/* FOCO 3: MURO DEL TALLER */}
       {tab === "muro" && (

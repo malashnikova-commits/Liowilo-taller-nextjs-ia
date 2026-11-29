@@ -1,6 +1,17 @@
 "use client";
 
 import type { EntregaAlumno, ProgresoUsuario } from "@/lib/auth";
+import {
+  CONFIG_TUTOR_VACIA,
+  type ConfigCurricularTutor,
+} from "@/lib/curriculum/types";
+import type { TareaSecundariaPersonalizada } from "@/lib/progreso/dinamicas";
+
+export interface ConfigCurricularPersistida {
+  configTutor: ConfigCurricularTutor;
+  tareasPersonalizadas: TareaSecundariaPersonalizada[];
+  updatedAt: string;
+}
 
 export interface TrabajoPublicado {
   id: string;
@@ -84,6 +95,7 @@ async function idbGetAll<T>(storeName: (typeof STORES)[number]): Promise<T[]> {
 const CLAVE_PROGRESO_PREFIX = "plataforma-progreso-v1-";
 const CLAVE_TRABAJOS = "plataforma-trabajos-v1";
 const CLAVE_ENTREGAS = "plataforma-entregas-v1";
+const CLAVE_CURRICULUM_CONFIG = "plataforma-curriculum-config-v1";
 
 export async function guardarProgresoLocal(progreso: ProgresoUsuario): Promise<void> {
   if (typeof window === "undefined") return;
@@ -228,5 +240,35 @@ export async function guardarRespaldoEnCarpetaDispositivo(
     return { ok: true, mensaje: `Guardado en ${nombre}` };
   } catch {
     return { ok: false, mensaje: "Operación cancelada o sin permiso de carpeta." };
+  }
+}
+
+export function guardarConfigCurricularLocal(datos: ConfigCurricularPersistida): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CLAVE_CURRICULUM_CONFIG, JSON.stringify(datos));
+  } catch {
+    // Ignorar error de cuota
+  }
+}
+
+export function cargarConfigCurricularLocal(): ConfigCurricularPersistida {
+  const vacio: ConfigCurricularPersistida = {
+    configTutor: CONFIG_TUTOR_VACIA,
+    tareasPersonalizadas: [],
+    updatedAt: "",
+  };
+  if (typeof window === "undefined") return vacio;
+  try {
+    const raw = window.localStorage.getItem(CLAVE_CURRICULUM_CONFIG);
+    if (!raw) return vacio;
+    const parsed = JSON.parse(raw) as Partial<ConfigCurricularPersistida>;
+    return {
+      configTutor: parsed.configTutor ?? CONFIG_TUTOR_VACIA,
+      tareasPersonalizadas: parsed.tareasPersonalizadas ?? [],
+      updatedAt: parsed.updatedAt ?? "",
+    };
+  } catch {
+    return vacio;
   }
 }
