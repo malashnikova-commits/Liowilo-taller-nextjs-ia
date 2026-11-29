@@ -4,6 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { DialCirculoUnitario } from "@/components/evaluacion/DialCirculoUnitario";
 import { DoodleDivider } from "@/components/sketch/DoodleDivider";
+import { FondoTematico } from "@/components/sketch/FondoTematico";
+import {
+  AvatarIlustrado,
+  EscenaApartado,
+  IconoDoodle,
+  InsigniaBloque,
+} from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import { HubMaterias } from "@/components/universidad/HubMaterias";
@@ -66,6 +73,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   // Campus universitario 12×6
   const [materiaSeleccionada, setMateriaSeleccionada] = useState<MateriaId | null>(null);
   const [bloqueSeleccionado, setBloqueSeleccionado] = useState<NivelBloque>(1);
+  const [abrirDirectoPendiente, setAbrirDirectoPendiente] = useState(false);
   const [configTutor, setConfigTutor] = useState<ConfigCurricularTutor>(CONFIG_TUTOR_VACIA);
   const [tareasPersonalizadas, setTareasPersonalizadas] = useState<TareaSecundariaPersonalizada[]>(
     []
@@ -400,10 +408,15 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     });
   };
 
+  const apartadoFondo =
+    tab === "campus" ? (materiaSeleccionada ? "materia" : "campus") : tab;
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:py-10">
-      {/* Cabecera única limpia con métricas del usuario desde 0 */}
-      <SketchCard variant="principal" className="p-5 sm:p-6">
+    <div className="relative mx-auto max-w-6xl space-y-6 px-4 py-8 sm:py-10">
+      <FondoTematico apartado={apartadoFondo} materiaId={materiaSeleccionada} />
+
+      {/* Cabecera única limpia con métricas del usuario */}
+      <SketchCard variant="principal" className="relative z-10 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <UnitCircleBadge
@@ -411,12 +424,14 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               size={54}
               label={`${Math.round((progreso.anguloGrados / 360) * 100)}%`}
             />
+            <AvatarIlustrado avatar={usuario.avatar} size={46} alt={usuario.alias} />
             <div>
-              <h1 className="text-xl font-black text-[#123850] sm:text-2xl">
-                {usuario.avatar} {usuario.alias}
-              </h1>
-              <p className="font-mono text-xs font-bold text-[#123850]/70">
-                {progreso.xp} XP · {totalNodosUniCompletados} nodos · {totalMedallasGlobales} ★
+              <h1 className="text-xl font-black text-[#123850] sm:text-2xl">{usuario.alias}</h1>
+              <p className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#123850]/70">
+                <span>
+                  {progreso.xp} XP · {totalNodosUniCompletados} nodos · {totalMedallasGlobales}
+                </span>
+                <IconoDoodle nombre="estrella" size={13} />
               </p>
             </div>
           </div>
@@ -429,9 +444,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               setAjustesAbiertos(sig);
             }}
             aria-expanded={ajustesAbiertos}
-            className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
           >
-            ⚙️ Ajustes
+            <IconoDoodle nombre="ajustes" size={14} />
+            <span>Ajustes</span>
           </button>
         </div>
 
@@ -445,9 +461,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                   playPop();
                   exportarRespaldoJSON({ progreso, trabajos, entregasGlobales });
                 }}
-                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
               >
-                ⬇ Exportar .json
+                <IconoDoodle nombre="descargar" size={13} />
+                <span>Exportar .json</span>
               </button>
 
               <button
@@ -456,9 +473,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                   playPop();
                   importRef.current?.click();
                 }}
-                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
               >
-                ⬆ Importar .json
+                <IconoDoodle nombre="subir" size={13} />
+                <span>Importar .json</span>
               </button>
               <input
                 ref={importRef}
@@ -487,9 +505,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                   setEstadoPS(res.mensaje);
                   playToggle(res.ok);
                 }}
-                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-3 py-1.5 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
               >
-                📁 Guardar en carpeta
+                <IconoDoodle nombre="carpeta" size={13} />
+                <span>Guardar en carpeta</span>
               </button>
             </div>
 
@@ -504,11 +523,14 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                     setUsarBancoPS(sig);
                   }}
                   aria-pressed={usarBancoPS}
-                  className={`cursor-pointer rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black ${
                     usarBancoPS ? "bg-[#D69A3F]" : "bg-[#FEFEFA]"
                   }`}
                 >
-                  {usarBancoPS ? "🟢 Banco Local PowerShell ON" : "⚪ Banco Local PowerShell OFF"}
+                  <InsigniaBloque nivel={usarBancoPS ? 2 : 1} size={12} />
+                  <span>
+                    {usarBancoPS ? "Banco Local PowerShell ON" : "Banco Local PowerShell OFF"}
+                  </span>
                 </button>
 
                 <input
@@ -525,7 +547,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                     const r = await probarEstadoBanco(tokenPS.trim());
                     setEstadoPS(
                       r.disponible && !r.error
-                        ? "✓ Conectado a 127.0.0.1:4780"
+                        ? "Conectado a 127.0.0.1:4780"
                         : `Sin conexión (${r.error ?? "usa IndexedDB"})`
                     );
                   }}
@@ -539,8 +561,9 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                 )}
               </div>
             ) : (
-              <div className="rounded-2xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/20 px-3 py-2 font-mono text-xs font-bold text-[#123850]">
-                🔒 Banco PowerShell solo activo en localhost · Operando con nube / navegador
+              <div className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/20 px-3 py-2 font-mono text-xs font-bold text-[#123850]">
+                <IconoDoodle nombre="candado" size={13} />
+                <span>Banco PowerShell solo activo en localhost · Operando con nube / navegador</span>
               </div>
             )}
           </div>
@@ -548,13 +571,13 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       </SketchCard>
 
       {/* Navegación de foco único */}
-      <nav aria-label="Secciones de la plataforma" className="flex flex-wrap gap-2.5">
+      <nav aria-label="Secciones de la plataforma" className="relative z-10 flex flex-wrap gap-2.5">
         {(
           [
-            { id: "campus", label: "🎓 Campus (12 Materias)" },
-            { id: "aula", label: "📚 Aula y Trabajos" },
-            { id: "muro", label: "🧱 Muro del Taller" },
-          ] as { id: TabPlataforma; label: string }[]
+            { id: "campus", label: "Campus (12 Materias)", icono: "campus" },
+            { id: "aula", label: "Aula y Trabajos", icono: "aula" },
+            { id: "muro", label: "Muro del Taller", icono: "muro" },
+          ] as const
         ).map((item) => (
           <button
             key={item.id}
@@ -564,34 +587,49 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               setTab(item.id);
             }}
             aria-pressed={tab === item.id}
-            className={`cursor-pointer rounded-xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
               tab === item.id ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
             }`}
           >
-            {item.label}
+            <IconoDoodle nombre={item.icono} size={15} />
+            <span>{item.label}</span>
           </button>
         ))}
       </nav>
 
       {/* FOCO 1: AULA Y TRABAJOS */}
       {tab === "aula" && (
-        <div className="space-y-5">
+        <div className="relative z-10 space-y-5">
+          <SketchCard className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="flex items-center gap-4">
+              <EscenaApartado tipo="aula" />
+              <div>
+                <h2 className="text-base font-black text-[#123850] sm:text-lg">
+                  Aula de Trabajos y Entregas
+                </h2>
+                <p className="font-mono text-xs font-bold text-[#123850]/70">
+                  {trabajos.length} trabajos publicados · {entregasGlobales.length} entregas
+                </p>
+              </div>
+            </div>
+            {esTutor && (
+              <button
+                type="button"
+                onClick={() => {
+                  const sig = !mostrarFormTrabajo;
+                  playToggle(sig);
+                  setMostrarFormTrabajo(sig);
+                }}
+                aria-expanded={mostrarFormTrabajo}
+                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
+              >
+                {mostrarFormTrabajo ? "Cerrar ✕" : "+ Publicar trabajo"}
+              </button>
+            )}
+          </SketchCard>
+
           {esTutor && (
             <div className="space-y-4">
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sig = !mostrarFormTrabajo;
-                    playToggle(sig);
-                    setMostrarFormTrabajo(sig);
-                  }}
-                  aria-expanded={mostrarFormTrabajo}
-                  className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850]"
-                >
-                  {mostrarFormTrabajo ? "Cerrar ✕" : "+ Publicar trabajo"}
-                </button>
-              </div>
 
               {mostrarFormTrabajo && (
                 <SketchCard className="p-5">
@@ -656,7 +694,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               {/* Acordeón de entregas para calificar con DialCirculoUnitario */}
               <SketchCard
                 collapsible
-                title={`📥 Entregas recibidas (${entregasGlobales.length})`}
+                title={`Entregas recibidas (${entregasGlobales.length})`}
               >
                 {entregasGlobales.length === 0 ? (
                   <p className="font-mono text-xs font-bold text-[#123850]/70">
@@ -675,7 +713,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                             <div>
                               <p className="text-sm font-black">{ent.aliasAlumno}</p>
                               <p className="text-xs font-medium text-[#123850]/70">
-                                {ent.comentario} {ent.nombreAdjunto ? `· 📎 ${ent.nombreAdjunto}` : ""}
+                                {ent.comentario} {ent.nombreAdjunto ? `· ${ent.nombreAdjunto}` : ""}
                               </p>
                             </div>
 
@@ -744,12 +782,13 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
             </SketchCard>
           ) : (
             <div className="space-y-3">
-              {trabajos.map((trab) => {
+              {trabajos.map((trab, idx) => {
                 const miEntrega = progreso.entregas.find((e) => e.trabajoId === trab.id);
                 return (
                   <SketchCard
                     key={trab.id}
                     collapsible
+                    defaultOpen={idx === 0}
                     title={trab.titulo}
                     summaryRight={
                       <span>
@@ -762,9 +801,12 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                         <p className="text-sm font-medium text-[#123850]/70">{trab.descripcion}</p>
                       )}
 
-                      <p className="font-mono text-xs font-bold text-[#123850]/70">
-                        📂 {trab.carpetaFuentes}{" "}
-                        {trab.nombreAdjunto ? `· 📎 ${trab.nombreAdjunto}` : ""}
+                      <p className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#123850]/70">
+                        <IconoDoodle nombre="carpeta" size={13} />
+                        <span>
+                          {trab.carpetaFuentes}{" "}
+                          {trab.nombreAdjunto ? `· ${trab.nombreAdjunto}` : ""}
+                        </span>
                       </p>
 
                       {miEntrega?.calificacionPorcentaje !== null &&
@@ -825,66 +867,92 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       )}
 
       {/* FOCO 2: CAMPUS UNIVERSITARIO (12 MATERIAS × 6 BLOQUES) */}
-      {tab === "campus" &&
-        (materiaSeleccionada ? (
-          <VistaBloqueMateria
-            materiaId={materiaSeleccionada}
-            nivelBloque={bloqueSeleccionado}
-            esTutor={esTutor}
-            mapaNodos={nodosUni}
-            dinamicas={dinamicasUni}
-            configTutor={configTutor}
-            tareasPersonalizadas={tareasPersonalizadas}
-            onVolverHub={() => setMateriaSeleccionada(null)}
-            onCambiarBloque={(nivel) => {
-              setBloqueSeleccionado(nivel);
-              setProgreso((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      ultimoBloquePorMateria: {
-                        ...(prev.ultimoBloquePorMateria ?? {}),
-                        [materiaSeleccionada]: nivel,
-                      },
-                    }
-                  : prev
-              );
-            }}
-            onCambiarMateria={(nuevaMateria) => {
-              setMateriaSeleccionada(nuevaMateria);
-              setBloqueSeleccionado(
-                progreso.ultimoBloquePorMateria?.[nuevaMateria] ?? 1
-              );
-            }}
-            onCompletarIntento={manejarResultadoNodo}
-            onReclamarCofre={manejarReclamarCofre}
-            onTogglePracticaInfinita={alternarPracticaInfinita}
-            onActualizarConfigTutor={actualizarConfigTutor}
-            onAgregarTareaPersonalizada={agregarTareaPersonalizada}
-          />
-        ) : (
-          <HubMaterias
-            mapaNodos={nodosUni}
-            configTutor={configTutor}
-            ultimaMateriaId={progreso.ultimaMateriaId ?? "aritmetica"}
-            ultimoBloquePorMateria={progreso.ultimoBloquePorMateria ?? {}}
-            onSeleccionarMateria={(matId, nivel) => {
-              setMateriaSeleccionada(matId);
-              setBloqueSeleccionado(nivel);
-            }}
-          />
-        ))}
+      {tab === "campus" && (
+        <div className="relative z-10">
+          {materiaSeleccionada ? (
+            <VistaBloqueMateria
+              materiaId={materiaSeleccionada}
+              nivelBloque={bloqueSeleccionado}
+              abrirDirectoPrimerPendiente={abrirDirectoPendiente}
+              esTutor={esTutor}
+              mapaNodos={nodosUni}
+              dinamicas={dinamicasUni}
+              configTutor={configTutor}
+              tareasPersonalizadas={tareasPersonalizadas}
+              onVolverHub={() => {
+                setMateriaSeleccionada(null);
+                setAbrirDirectoPendiente(false);
+              }}
+              onCambiarBloque={(nivel) => {
+                setBloqueSeleccionado(nivel);
+                setAbrirDirectoPendiente(false);
+                setProgreso((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        ultimoBloquePorMateria: {
+                          ...(prev.ultimoBloquePorMateria ?? {}),
+                          [materiaSeleccionada]: nivel,
+                        },
+                      }
+                    : prev
+                );
+              }}
+              onCambiarMateria={(nuevaMateria) => {
+                setMateriaSeleccionada(nuevaMateria);
+                setAbrirDirectoPendiente(false);
+                setBloqueSeleccionado(progreso.ultimoBloquePorMateria?.[nuevaMateria] ?? 1);
+              }}
+              onCompletarIntento={manejarResultadoNodo}
+              onReclamarCofre={manejarReclamarCofre}
+              onTogglePracticaInfinita={alternarPracticaInfinita}
+              onActualizarConfigTutor={actualizarConfigTutor}
+              onAgregarTareaPersonalizada={agregarTareaPersonalizada}
+            />
+          ) : (
+            <HubMaterias
+              mapaNodos={nodosUni}
+              configTutor={configTutor}
+              ultimaMateriaId={progreso.ultimaMateriaId ?? "aritmetica"}
+              ultimoBloquePorMateria={progreso.ultimoBloquePorMateria ?? {}}
+              onAbrirMapa={(matId, nivel) => {
+                setAbrirDirectoPendiente(false);
+                setMateriaSeleccionada(matId);
+                setBloqueSeleccionado(nivel);
+              }}
+              onPracticarDirecto={(matId, nivel) => {
+                setAbrirDirectoPendiente(true);
+                setMateriaSeleccionada(matId);
+                setBloqueSeleccionado(nivel);
+              }}
+            />
+          )}
+        </div>
+      )}
 
       {/* FOCO 3: MURO DEL TALLER */}
       {tab === "muro" && (
-        <div className="space-y-4">
-          <input
-            type="search"
-            value={busquedaMuro}
-            onChange={(e) => setBusquedaMuro(e.target.value)}
-            placeholder="Buscar integrante…"
-            className="w-full max-w-sm rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-2 text-sm font-bold text-[#123850]"
-          />
+        <div className="relative z-10 space-y-4">
+          <SketchCard className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="flex items-center gap-4">
+              <EscenaApartado tipo="muro" />
+              <div>
+                <h2 className="text-base font-black text-[#123850] sm:text-lg">
+                  Muro de Integrantes
+                </h2>
+                <p className="font-mono text-xs font-bold text-[#123850]/70">
+                  {alumnosFiltrados.length} de {alumnos.length} integrantes
+                </p>
+              </div>
+            </div>
+            <input
+              type="search"
+              value={busquedaMuro}
+              onChange={(e) => setBusquedaMuro(e.target.value)}
+              placeholder="Buscar integrante…"
+              className="w-full max-w-xs rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-2 text-sm font-bold text-[#123850]"
+            />
+          </SketchCard>
 
           <DoodleDivider />
 

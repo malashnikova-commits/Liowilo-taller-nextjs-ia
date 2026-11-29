@@ -1,10 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  EmblemaMateria,
+  IconoDoodle,
+  InsigniaBloque,
+} from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
-import { obtenerBloque, obtenerMateria, resolverTemasEfectivosBloque } from "@/lib/curriculum/catalogo12Materias";
-import { construirIdNodo, type DescriptorNodo } from "@/lib/curriculum/generadorNodos";
+import {
+  CATALOGO_12_MATERIAS,
+  obtenerBloque,
+  obtenerMateria,
+  resolverTemasEfectivosBloque,
+} from "@/lib/curriculum/catalogo12Materias";
+import {
+  construirIdNodo,
+  obtenerSiguienteNodoPendiente,
+  type DescriptorNodo,
+} from "@/lib/curriculum/generadorNodos";
 import {
   META_NIVELES_BLOQUE,
   type ConfigCurricularTutor,
@@ -30,6 +44,7 @@ import { ReproductorNodo } from "./ReproductorNodo";
 interface VistaBloqueMateriaProps {
   materiaId: MateriaId;
   nivelBloque: NivelBloque;
+  abrirDirectoPrimerPendiente?: boolean;
   esTutor: boolean;
   mapaNodos: MapaProgresoNodos;
   dinamicas: EstadoDinamicasUsuario;
@@ -48,6 +63,7 @@ interface VistaBloqueMateriaProps {
 export function VistaBloqueMateria({
   materiaId,
   nivelBloque,
+  abrirDirectoPrimerPendiente = false,
   esTutor,
   mapaNodos,
   dinamicas,
@@ -70,7 +86,31 @@ export function VistaBloqueMateria({
   const [indiceTemaActivo, setIndiceTemaActivo] = useState(0);
   const [offsetVentana, setOffsetVentana] = useState(0);
   const [modoBloque, setModoBloque] = useState<"normal" | "dificil">("normal");
-  const [nodoAbierto, setNodoAbierto] = useState<DescriptorNodo | null>(null);
+  const [nodoAbierto, setNodoAbierto] = useState<DescriptorNodo | null>(() => {
+    if (!abrirDirectoPrimerPendiente) return null;
+    return obtenerSiguienteNodoPendiente({
+      materiaId,
+      bloque,
+      completadosIds: mapaNodos,
+      configTutor,
+    }).nodo;
+  });
+
+  useEffect(() => {
+    if (abrirDirectoPrimerPendiente) {
+      const sig = obtenerSiguienteNodoPendiente({
+        materiaId,
+        bloque,
+        completadosIds: mapaNodos,
+        configTutor,
+      });
+      setIndiceTemaActivo(sig.indiceTema);
+      setOffsetVentana(sig.offsetVentana);
+      setNodoAbierto(sig.nodo);
+    }
+    // Solo al activar entrada directa o cambiar de materia/bloque desde Hub
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirDirectoPrimerPendiente, materiaId, nivelBloque]);
 
   const tareas = evaluarTareasSecundarias({
     materiaId,
@@ -80,20 +120,44 @@ export function VistaBloqueMateria({
     personalizadas: tareasPersonalizadas,
   });
 
-  const irANodoActual = () => {
-    for (let tIdx = 0; tIdx < temasEfectivos.length; tIdx++) {
-      const tema = temasEfectivos[tIdx];
-      for (let i = 0; i < tema.nodosPorTema; i++) {
-        const reg = mapaNodos[construirIdNodo(materiaId, bloque.id, tema.id, i)];
-        if (!reg || reg.medallas === 0) {
-          setIndiceTemaActivo(tIdx);
-          setOffsetVentana(Math.floor(i / 30) * 30);
-          return;
-        }
-      }
+  const irANodoActual = (abrirAlLlegar = false) => {
+    const sig = obtenerSiguienteNodoPendiente({
+      materiaId,
+      bloque,
+      completadosIds: mapaNodos,
+      configTutor,
+    });
+    setIndiceTemaActivo(sig.indiceTema);
+    setOffsetVentana(sig.offsetVentana);
+    if (abrirAlLlegar) setNodoAbierto(sig.nodo);
+  };
+
+  const abrirSiguienteDesdeReproductor = () => {
+    if (!nodoAbierto) {
+      irANodoActual(true);
+      return;
     }
-    setIndiceTemaActivo(0);
-    setOffsetVentana(0);
+    const idxTema = temasEfectivos.findIndex((t) => t.id === nodoAbierto.temaId);
+    const temaActual = temasEfectivos[idxTema];
+    if (!temaActual) {
+      irANodoActual(true);
+      return;
+    }
+    const siguienteIdxEnTema = nodoAbierto.indiceLocalTema; // zero-based del siguiente
+    if (siguienteIdxEnTema < temaActual.nodosPorTema) {
+      const sig = obtenerSiguienteNodoPendiente({
+        materiaId,
+        bloque,
+        completadosIds: { ...mapaNodos, [nodoAbierto.id]: { medallas: 1 } },
+        configTutor,
+      });
+      setIndiceTemaActivo(sig.indiceTema);
+      setOffsetVentana(sig.offsetVentana);
+      setNodoAbierto(sig.nodo);
+      return;
+    }
+    const idFallback = construirIdNodo(materiaId, bloque.id, temaActual.id, 0);
+    if (idFallback) irANodoActual(true);
   };
 
   const pctUmbral = Math.min(
@@ -103,37 +167,79 @@ export function VistaBloqueMateria({
 
   return (
     <div className="space-y-5">
+      {/* Barra rápida de cambio de materia en 1 clic */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => {
+            playPop();
+            onVolverHub();
+          }}
+          className="shrink-0 cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[2px_2px_0px_#123850]"
+        >
+          ← 12 Materias
+        </button>
+
+        {CATALOGO_12_MATERIAS.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => {
+              playPop();
+              setNodoAbierto(null);
+              onCambiarMateria(m.id);
+            }}
+            className={`shrink-0 cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black ${
+              m.id === materiaId ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
+            }`}
+          >
+            {m.orden}. {m.nombre}
+          </button>
+        ))}
+      </div>
+
       {/* Cabecera compacta de Materia + Selector 6 Bloques + Umbral 2N */}
       <SketchCard variant="principal" className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                playPop();
-                onVolverHub();
-              }}
-              className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850]"
-            >
-              ← 12 Materias
-            </button>
+            <EmblemaMateria materiaId={materia.id} size={44} />
             <div>
-              <h2 className="text-lg font-black text-[#123850] sm:text-xl">
-                {materia.icono} {materia.nombre}
-              </h2>
-              <p className="font-mono text-[11px] font-bold text-[#123850]/70">
-                {META_NIVELES_BLOQUE[bloque.nivel].etiqueta} · {resumenBloque.totalNodos} nodos
+              <h2 className="text-lg font-black text-[#123850] sm:text-xl">{materia.nombre}</h2>
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#123850]/70">
+                <InsigniaBloque nivel={bloque.nivel} size={13} />
+                <span>
+                  Bloque {bloque.nivel} ({META_NIVELES_BLOQUE[bloque.nivel].nombreCorto}) ·{" "}
+                  {resumenBloque.totalNodos} nodos
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]">
-              🔥 {dinamicas.rachaDias}d
+            {!nodoAbierto && (
+              <button
+                type="button"
+                onClick={() => {
+                  playPop();
+                  irANodoActual(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[2px_2px_0px_#123850]"
+              >
+                <IconoDoodle nombre="play" size={12} />
+                <span>Siguiente reto</span>
+              </button>
+            )}
+
+            <span className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]">
+              <IconoDoodle nombre="flama" size={13} />
+              <span>{dinamicas.rachaDias}d</span>
             </span>
-            <span className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]">
-              ⚡ x{dinamicas.comboActual}
+
+            <span className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]">
+              <IconoDoodle nombre="rayo" size={13} />
+              <span>x{dinamicas.comboActual}</span>
             </span>
+
             <button
               type="button"
               onClick={() => {
@@ -141,18 +247,26 @@ export function VistaBloqueMateria({
                 onTogglePracticaInfinita();
               }}
               aria-pressed={dinamicas.modoPracticaInfinita}
-              className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black ${
-                dinamicas.modoPracticaInfinita ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black ${
+                dinamicas.modoPracticaInfinita
+                  ? "bg-[#D69A3F] text-[#123850]"
+                  : "bg-[#FEFEFA] text-[#123850]"
               }`}
             >
-              {dinamicas.modoPracticaInfinita
-                ? "∞ Práctica ON"
-                : `♥ ${dinamicas.vidas}/${MAX_VIDAS}`}
+              <IconoDoodle
+                nombre={dinamicas.modoPracticaInfinita ? "infinito" : "corazon"}
+                size={13}
+              />
+              <span>
+                {dinamicas.modoPracticaInfinita
+                  ? "Práctica ON"
+                  : `${dinamicas.vidas}/${MAX_VIDAS}`}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Selector de los 6 Bloques (🟢 a 🔴) */}
+        {/* Selector de los 6 Bloques */}
         <div className="mt-4 flex flex-wrap gap-1.5">
           {materia.bloques.map((b) => {
             const meta = META_NIVELES_BLOQUE[b.nivel];
@@ -169,11 +283,14 @@ export function VistaBloqueMateria({
                   onCambiarBloque(b.nivel);
                 }}
                 aria-pressed={activo}
-                className={`cursor-pointer rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black ${
                   activo ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
                 }`}
               >
-                {meta.emoji} B{b.nivel} · {meta.nombreCorto}
+                <InsigniaBloque nivel={b.nivel} size={13} />
+                <span>
+                  B{b.nivel} · {meta.nombreCorto}
+                </span>
               </button>
             );
           })}
@@ -185,17 +302,17 @@ export function VistaBloqueMateria({
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-black text-[#123850]">
               <span>
                 Modo Difícil del Bloque (2/3): {resumenBloque.medallasObtenidas}/
-                {resumenBloque.umbralDificil} ★
+                {resumenBloque.umbralDificil}
               </span>
               <span className="text-[#123850]/70">
                 {resumenBloque.bloqueDificilDesbloqueado
                   ? "Desbloqueado ✓"
-                  : `Faltan ${resumenBloque.faltanParaDificil} ★`}
+                  : `Faltan ${resumenBloque.faltanParaDificil}`}
               </span>
             </div>
             <div className="h-3 overflow-hidden rounded-full border-2 border-[#123850] bg-[#123850]/10 p-0.5">
               <div
-                className="h-full rounded-full bg-[#D69A3F] transition-all duration-300"
+                className="barra-rayada-oro h-full rounded-full transition-all duration-300"
                 style={{ width: `${pctUmbral}%` }}
               />
             </div>
@@ -216,7 +333,9 @@ export function VistaBloqueMateria({
                   setModoBloque("normal");
                 }}
                 className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black ${
-                  modoBloque === "normal" ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
+                  modoBloque === "normal"
+                    ? "bg-[#D69A3F] text-[#123850]"
+                    : "bg-[#FEFEFA] text-[#123850]"
                 }`}
               >
                 Normal
@@ -228,11 +347,17 @@ export function VistaBloqueMateria({
                   playToggle(true);
                   setModoBloque("dificil");
                 }}
-                className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${
-                  modoBloque === "dificil" ? "bg-[#123850] text-[#FEFEFA]" : "bg-[#FEFEFA] text-[#123850]"
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${
+                  modoBloque === "dificil"
+                    ? "bg-[#123850] text-[#FEFEFA]"
+                    : "bg-[#FEFEFA] text-[#123850]"
                 }`}
               >
-                {resumenBloque.bloqueDificilDesbloqueado ? "⚡ Difícil" : "🔒 Difícil"}
+                <IconoDoodle
+                  nombre={resumenBloque.bloqueDificilDesbloqueado ? "rayo" : "candado"}
+                  size={12}
+                />
+                <span>Difícil</span>
               </button>
             </div>
           </div>
@@ -255,6 +380,7 @@ export function VistaBloqueMateria({
             setNodoAbierto(null);
             onCambiarMateria(dest);
           }}
+          onIrSiguienteNodo={abrirSiguienteDesdeReproductor}
         />
       ) : (
         <MapaSinuosoVirtualizado
@@ -271,7 +397,7 @@ export function VistaBloqueMateria({
             setOffsetVentana(0);
           }}
           onCambiarVentana={setOffsetVentana}
-          onIrNodoActual={irANodoActual}
+          onIrNodoActual={() => irANodoActual(false)}
           onAbrirNodo={setNodoAbierto}
           onReclamarCofre={onReclamarCofre}
         />
@@ -280,10 +406,13 @@ export function VistaBloqueMateria({
       {/* Paneles secundarios contraídos por defecto */}
       <SketchCard
         collapsible
-        title="🎯 Tareas Secundarias"
+        title="Tareas Secundarias"
         summaryRight={
-          <span>
-            {tareas.filter((t) => t.completada).length}/{tareas.length}
+          <span className="inline-flex items-center gap-1.5">
+            <IconoDoodle nombre="mision" size={14} />
+            <span>
+              {tareas.filter((t) => t.completada).length}/{tareas.length}
+            </span>
           </span>
         }
       >
@@ -309,8 +438,13 @@ export function VistaBloqueMateria({
       {dinamicas.puentesDesbloqueados.length > 0 && (
         <SketchCard
           collapsible
-          title="🌉 Puentes Vivos Desbloqueados"
-          summaryRight={<span>{dinamicas.puentesDesbloqueados.length}</span>}
+          title="Puentes Vivos Desbloqueados"
+          summaryRight={
+            <span className="inline-flex items-center gap-1.5">
+              <IconoDoodle nombre="puente" size={14} />
+              <span>{dinamicas.puentesDesbloqueados.length}</span>
+            </span>
+          }
         >
           <div className="flex flex-wrap gap-2">
             {dinamicas.puentesDesbloqueados.map((p) => {
@@ -324,9 +458,12 @@ export function VistaBloqueMateria({
                     setNodoAbierto(null);
                     onCambiarMateria(p.materiaDestinoId);
                   }}
-                  className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 px-3 py-1.5 font-mono text-xs font-black text-[#123850]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 px-3 py-1.5 font-mono text-xs font-black text-[#123850]"
                 >
-                  {dest.icono} {dest.nombre} · {p.titulo} →
+                  <EmblemaMateria materiaId={p.materiaDestinoId} size={18} />
+                  <span>
+                    {dest.nombre} · {p.titulo} →
+                  </span>
                 </button>
               );
             })}

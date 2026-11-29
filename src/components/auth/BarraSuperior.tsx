@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CompartirEnlace } from "@/components/sketch/CompartirEnlace";
+import { AvatarIlustrado } from "@/components/sketch/IlustracionesDoodle";
 import { SoundControl } from "@/components/sketch/SoundControl";
 import { playToggle } from "@/lib/sonidosGlobal";
 
@@ -43,8 +44,8 @@ export function BarraSuperior() {
                 </span>
               )}
 
-              <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 px-2.5 py-1 font-mono text-xs font-black text-[#123850]">
-                <span>{usuario.avatar}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 py-0.5 pl-1 pr-2.5 font-mono text-xs font-black text-[#123850]">
+                <AvatarIlustrado avatar={usuario.avatar} size={24} alt={usuario.alias} />
                 <span>{usuario.alias}</span>
                 <span className="rounded bg-[#D69A3F] px-1.5 py-0.2 text-[10px] uppercase">
                   {usuario.rol === "tutor" ? "Tutor" : "Alumnado"}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import {
   generarSesionPreguntasNodo,
@@ -26,6 +27,7 @@ interface ReproductorNodoProps {
   onCerrar: () => void;
   onCompletarIntento: (resultado: ResultadoIntentoNodo, nodo: DescriptorNodo) => void;
   onIrPuenteMateria: (materiaId: MateriaId) => void;
+  onIrSiguienteNodo: () => void;
 }
 
 export function ReproductorNodo({
@@ -39,6 +41,7 @@ export function ReproductorNodo({
   onCerrar,
   onCompletarIntento,
   onIrPuenteMateria,
+  onIrSiguienteNodo,
 }: ReproductorNodoProps) {
   const dificilDisponible = nodoTieneModoDificilDisponible(
     progresoNodo,
@@ -67,7 +70,6 @@ export function ReproductorNodo({
   const [feedbackPaso, setFeedbackPaso] = useState<string | null>(null);
   const [resultadoFinal, setResultadoFinal] = useState<ResultadoIntentoNodo | null>(null);
 
-  // Reiniciar estado al cambiar de nodo o modo
   useEffect(() => {
     setPasoIdx(0);
     setAciertos(0);
@@ -81,7 +83,6 @@ export function ReproductorNodo({
     setResultadoFinal(null);
   }, [nodo.id, modo, limiteSegundos]);
 
-  // Cronómetro en vivo
   useEffect(() => {
     if (resultadoFinal) return;
     const id = window.setInterval(() => {
@@ -99,10 +100,10 @@ export function ReproductorNodo({
 
     if (esCorrecta) {
       playPop();
-      setFeedbackPaso("✓ Correcto");
+      setFeedbackPaso("Correcto ✓");
     } else {
       playToggle(false);
-      setFeedbackPaso("✕ Revisa el planteamiento");
+      setFeedbackPaso("Revisa el planteamiento");
     }
 
     setAciertos(sigAciertos);
@@ -131,7 +132,7 @@ export function ReproductorNodo({
         setResultadoFinal(res);
         onCompletarIntento(res, nodo);
       }
-    }, 500);
+    }, 450);
   };
 
   const verificarNumerico = (e: React.FormEvent) => {
@@ -189,42 +190,55 @@ export function ReproductorNodo({
             title={
               dificilDisponible
                 ? "Modo Difícil habilitado"
-                : "Consigue 3★ en este nodo o 2/3 del bloque para desbloquear"
+                : "Consigue 3 estrellas en este nodo o 2/3 del bloque para desbloquear"
             }
-            className={`cursor-pointer rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${
               modo === "dificil" ? "bg-[#123850] text-[#FEFEFA]" : "bg-[#FEFEFA] text-[#123850]"
             }`}
           >
-            {dificilDisponible ? "⚡ Difícil" : "🔒 Difícil"}
+            <IconoDoodle nombre={dificilDisponible ? "rayo" : "candado"} size={13} />
+            <span>Difícil</span>
           </button>
         </div>
       </div>
 
-      {/* Identidad dinámica del nodo */}
-      <div className="mb-4 space-y-1.5">
+      {/* Identidad dinámica + Método de resolución */}
+      <div className="mb-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-lg border border-[#123850] bg-[#D69A3F]/20 px-2 py-0.5 font-mono text-[11px] font-black uppercase text-[#123850]">
             {nodo.arco} · {nodo.temaTitulo}
           </span>
-          <span className="font-mono text-xs font-black text-[#123850]">
-            ⏱️ {segundosRestantes}s · Reto {Math.min(pasoIdx + 1, preguntas.length)}/{preguntas.length}
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-[#123850]">
+            <IconoDoodle nombre="reloj" size={14} />
+            <span>
+              {segundosRestantes}s · Reto {Math.min(pasoIdx + 1, preguntas.length)}/{preguntas.length}
+            </span>
           </span>
         </div>
 
         <h2 className="text-lg font-black text-[#123850] sm:text-xl">{nodo.etiquetaCompleta}</h2>
-        <p className="text-xs font-medium text-[#123850]/70">“{nodo.lema}”</p>
+
+        <div className="rounded-xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/10 px-3 py-2">
+          <p className="font-mono text-xs font-black text-[#123850]">
+            Método {nodo.metodo.indiceMetodo}: {nodo.metodo.tituloMetodo}
+          </p>
+          <p className="font-mono text-[11px] font-bold text-[#123850]/70">
+            {nodo.metodo.formulaResumen}
+          </p>
+        </div>
+
         <p className="font-mono text-[11px] font-bold text-[#123850]/70">
           1★ ≥70% · 2★ {nodo.descripcionCondicion} · 3★ 100% + condición
         </p>
       </div>
 
       {sinVidas ? (
-        <div className="rounded-2xl border-2 border-[#123850] bg-[#D69A3F]/20 p-5 text-center space-y-3">
+        <div className="space-y-3 rounded-2xl border-2 border-[#123850] bg-[#D69A3F]/20 p-5 text-center">
           <p className="font-mono text-sm font-black text-[#123850]">
             Te quedaste sin vidas en este intento.
           </p>
           <p className="text-xs font-medium text-[#123850]/70">
-            Activa <strong>∞ Práctica</strong> arriba para continuar sin límite de vidas.
+            Activa <strong>Práctica infinita</strong> arriba para continuar sin límite.
           </p>
         </div>
       ) : resultadoFinal ? (
@@ -238,34 +252,41 @@ export function ReproductorNodo({
                 Precisión: {resultadoFinal.precisionPct}% · +{resultadoFinal.xpGanado} XP
               </p>
             </div>
-            <div className="font-mono text-2xl font-black text-[#123850]">
-              {resultadoFinal.modo === "dificil"
-                ? resultadoFinal.medallaDificilGanada
-                  ? "⚡ Difícil ✓"
-                  : "✕"
-                : [1, 2, 3].map((n) => (
-                    <span
-                      key={n}
-                      className={
-                        resultadoFinal.medallasGanadas >= n ? "text-[#D69A3F]" : "text-[#123850]/30"
-                      }
-                    >
-                      ★
-                    </span>
-                  ))}
+            <div className="flex items-center gap-1 font-mono text-xl font-black text-[#123850]">
+              {resultadoFinal.modo === "dificil" ? (
+                resultadoFinal.medallaDificilGanada ? (
+                  <span className="inline-flex items-center gap-1">
+                    <IconoDoodle nombre="rayo" size={18} />
+                    <span>Difícil ✓</span>
+                  </span>
+                ) : (
+                  <span>✕</span>
+                )
+              ) : (
+                [1, 2, 3].map((n) => (
+                  <span
+                    key={n}
+                    className={resultadoFinal.medallasGanadas >= n ? "opacity-100" : "opacity-25"}
+                  >
+                    <IconoDoodle nombre="estrella" size={20} />
+                  </span>
+                ))
+              )}
             </div>
           </div>
 
           {resultadoFinal.desbloqueoDificilNodo && (
-            <p className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]">
-              ⚡ 3/3 medallas logradas: ¡Modo Difícil del nodo desbloqueado!
+            <p className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]">
+              <IconoDoodle nombre="rayo" size={14} />
+              <span>3/3 medallas logradas: ¡Modo Difícil del nodo desbloqueado!</span>
             </p>
           )}
 
           {resultadoFinal.aprobado && nodo.puente && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] p-3">
-              <span className="font-mono text-xs font-black text-[#123850]">
-                🌉 Puente vivo hacia {nodo.puente.materiaDestinoNombre}
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-[#123850]">
+                <IconoDoodle nombre="puente" size={14} />
+                <span>Puente vivo hacia {nodo.puente.materiaDestinoNombre}</span>
               </span>
               <button
                 type="button"
@@ -281,6 +302,17 @@ export function ReproductorNodo({
           )}
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playPop();
+                onIrSiguienteNodo();
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850]"
+            >
+              <IconoDoodle nombre="play" size={12} />
+              <span>Siguiente nodo →</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -302,7 +334,7 @@ export function ReproductorNodo({
                 playPop();
                 onCerrar();
               }}
-              className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850]"
+              className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-4 py-1.5 font-mono text-xs font-black text-[#123850]"
             >
               Volver al mapa
             </button>
@@ -407,13 +439,15 @@ export function ReproductorNodo({
                   setUsoPista(true);
                   setMostrarPista((s) => !s);
                 }}
-                className="cursor-pointer rounded-xl border border-[#123850]/30 bg-[#FEFEFA] px-3 py-1 font-mono text-[11px] font-bold text-[#123850]/70"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#123850]/30 bg-[#FEFEFA] px-3 py-1 font-mono text-[11px] font-bold text-[#123850]/70"
               >
-                {mostrarPista ? "Ocultar pista" : "💡 Pista (anula 2★/3★)"}
+                <IconoDoodle nombre="idea" size={13} />
+                <span>{mostrarPista ? "Ocultar pista" : "Pista (anula 2★/3★)"}</span>
               </button>
             ) : (
-              <span className="font-mono text-[11px] font-bold text-[#123850]/70">
-                ⚡ Modo Difícil: sin pistas
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#123850]/70">
+                <IconoDoodle nombre="rayo" size={13} />
+                <span>Modo Difícil: sin pistas</span>
               </span>
             )}
 

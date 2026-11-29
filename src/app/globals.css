@@ -24,8 +24,76 @@ body {
 
 .fondo-cuadricula {
   background-color: #FEFEFA;
-  background-image: radial-gradient(#12385016 1.1px, transparent 1.1px);
+  background-image: radial-gradient(#12385016 1.2px, transparent 1.2px);
   background-size: 20px 20px;
+}
+
+.barra-rayada-oro {
+  background-color: #D69A3F;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #D69A3F,
+    #D69A3F 5px,
+    #12385024 5px,
+    #12385024 7px
+  );
+}
+
+.barra-rayada-tinta {
+  background-color: #123850;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #123850,
+    #123850 5px,
+    #FEFEFA24 5px,
+    #FEFEFA24 7px
+  );
+}
+
+.nota-cinta {
+  position: relative;
+}
+
+.nota-cinta::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 54px;
+  height: 16px;
+  background-color: #D69A3F;
+  border: 2px solid #123850;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+@keyframes doodleFlotar {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+@keyframes doodleBrillar {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(6deg);
+  }
+}
+
+.doodle-flotar {
+  animation: doodleFlotar 5s ease-in-out infinite;
+}
+
+.doodle-brillar {
+  animation: doodleBrillar 3.5s ease-in-out infinite;
 }
 
 :focus-visible {

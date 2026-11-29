@@ -5,6 +5,7 @@ import {
   hashSemilla,
   type PreguntaNodo,
 } from "./generadorPreguntas";
+import { obtenerMetodosDeTema, type MetodoResolucion } from "./metodosResolucion";
 import {
   CONFIG_TUTOR_VACIA,
   type BloqueCurricular,
@@ -28,6 +29,9 @@ export interface DescriptorNodo {
   indiceGlobalBloque: number;
   indiceLocalTema: number;
   totalTema: number;
+  metodo: MetodoResolucion;
+  indiceEnMetodo: number;
+  totalEnMetodo: number;
   tituloDinamico: string;
   etiquetaCompleta: string;
   lema: string;
@@ -40,12 +44,19 @@ export interface DescriptorNodo {
   esCofreCierreTema: boolean;
 }
 
+export interface RangoMetodoTema {
+  metodo: MetodoResolucion;
+  inicioIndiceLocal: number;
+  cantidadNodos: number;
+}
+
 export interface SectorNodosResultado {
   temasEfectivos: TemaCurricular[];
   temaActivo: TemaCurricular;
   indiceTemaActivo: number;
   totalNodosBloque: number;
   totalNodosTema: number;
+  rangosMetodos: RangoMetodoTema[];
   offsetVentana: number;
   limiteVentana: number;
   nodosVentana: DescriptorNodo[];
@@ -60,9 +71,57 @@ export function construirIdNodo(
   return `${materiaId}__${bloqueId}__${temaId}__n${indiceLocalZeroBased}`;
 }
 
-function determinarArco(indiceLocalZeroBased: number, totalTema: number): ArcoNarrativo {
-  if (indiceLocalZeroBased >= totalTema - 1) return "boss";
-  const pos = indiceLocalZeroBased / Math.max(1, totalTema);
+export function calcularRangosMetodos(
+  materiaId: MateriaId,
+  bloque: BloqueCurricular,
+  tema: TemaCurricular
+): RangoMetodoTema[] {
+  const metodos = obtenerMetodosDeTema(materiaId, bloque, tema);
+  const total = tema.nodosPorTema;
+  const basePorMetodo = Math.floor(total / metodos.length);
+  const resto = total % metodos.length;
+
+  const rangos: RangoMetodoTema[] = [];
+  let cursor = 0;
+  for (let i = 0; i < metodos.length; i++) {
+    const cantidad = basePorMetodo + (i < resto ? 1 : 0);
+    rangos.push({
+      metodo: metodos[i],
+      inicioIndiceLocal: cursor,
+      cantidadNodos: cantidad,
+    });
+    cursor += cantidad;
+  }
+  return rangos;
+}
+
+function resolverMetodoEnIndice(
+  rangos: RangoMetodoTema[],
+  indiceLocalZeroBased: number
+): { metodo: MetodoResolucion; indiceEnMetodo: number; totalEnMetodo: number } {
+  for (const r of rangos) {
+    if (
+      indiceLocalZeroBased >= r.inicioIndiceLocal &&
+      indiceLocalZeroBased < r.inicioIndiceLocal + r.cantidadNodos
+    ) {
+      return {
+        metodo: r.metodo,
+        indiceEnMetodo: indiceLocalZeroBased - r.inicioIndiceLocal,
+        totalEnMetodo: Math.max(1, r.cantidadNodos),
+      };
+    }
+  }
+  const ultimo = rangos[rangos.length - 1];
+  return {
+    metodo: ultimo.metodo,
+    indiceEnMetodo: 0,
+    totalEnMetodo: Math.max(1, ultimo.cantidadNodos),
+  };
+}
+
+function determinarArco(indiceEnMetodo: number, totalEnMetodo: number): ArcoNarrativo {
+  if (indiceEnMetodo >= totalEnMetodo - 1) return "boss";
+  const pos = indiceEnMetodo / Math.max(1, totalEnMetodo);
   if (pos < 0.2) return "semilla";
   if (pos < 0.5) return "taller";
   if (pos < 0.7) return "condicion";
@@ -102,6 +161,7 @@ export function construirDescriptorNodo(params: {
   tema: TemaCurricular;
   indiceLocalZeroBased: number;
   offsetGlobalTema: number;
+  rangosMetodos?: RangoMetodoTema[];
   configTutor?: ConfigCurricularTutor;
 }): DescriptorNodo {
   const {
@@ -113,10 +173,16 @@ export function construirDescriptorNodo(params: {
     configTutor = CONFIG_TUTOR_VACIA,
   } = params;
 
+  const rangos = params.rangosMetodos ?? calcularRangosMetodos(materiaId, bloque, tema);
+  const { metodo, indiceEnMetodo, totalEnMetodo } = resolverMetodoEnIndice(
+    rangos,
+    indiceLocalZeroBased
+  );
+
   const id = construirIdNodo(materiaId, bloque.id, tema.id, indiceLocalZeroBased);
   const rng = crearPRNG(hashSemilla(id));
   const totalTema = tema.nodosPorTema;
-  const arco = determinarArco(indiceLocalZeroBased, totalTema);
+  const arco = determinarArco(indiceEnMetodo, totalEnMetodo);
   const subtema = tema.subtemas[indiceLocalZeroBased % tema.subtemas.length] ?? {
     titulo: tema.titulo,
     lema: tema.lema,
@@ -128,44 +194,41 @@ export function construirDescriptorNodo(params: {
   const puenteBase = tema.puentes[indiceLocalZeroBased % tema.puentes.length];
 
   let tituloDinamico = subtema.titulo;
-  let lema = subtema.lema;
+  let lema = `${metodo.tituloMetodo} · ${subtema.lema}`;
   let puenteConNombre: (PuenteCurricular & { materiaDestinoNombre: string }) | undefined;
 
   if (arco === "semilla") {
-    const prefijos = ["Primer trazo", "Ver la regla", "Mirada inicial"];
-    const p = prefijos[indiceLocalZeroBased % prefijos.length];
-    tituloDinamico = `${p}: ${subtema.titulo}`;
-    lema = subtema.lema;
+    const prefijos = ["Primer trazo", "Regla base", "Lectura inicial"];
+    const p = prefijos[indiceEnMetodo % prefijos.length];
+    tituloDinamico = `${p} (${metodo.tituloCorto}): ${subtema.titulo}`;
   } else if (arco === "taller") {
-    const mod = indiceLocalZeroBased % 3;
+    const mod = indiceEnMetodo % 3;
     if (mod === 0) {
-      tituloDinamico = `Taller: ${actividad.titulo}`;
-      lema = actividad.lema;
+      tituloDinamico = `Taller (${metodo.tituloCorto}): ${actividad.titulo}`;
+      lema = `${metodo.formulaResumen} · ${actividad.lema}`;
     } else if (mod === 1) {
-      tituloDinamico = `Pulso operativo: ${subtema.titulo}`;
-      lema = subtema.lema;
+      tituloDinamico = `Pulso (${metodo.tituloCorto}): ${subtema.titulo}`;
     } else {
-      tituloDinamico = `Forja práctica: ${actividad.titulo}`;
-      lema = actividad.lema;
+      tituloDinamico = `Forja (${metodo.tituloCorto}): ${actividad.titulo}`;
     }
   } else if (arco === "condicion") {
-    const mod = indiceLocalZeroBased % 3;
-    if (mod === 0) tituloDinamico = `Sin red: ${tema.titulo}`;
-    else if (mod === 1) tituloDinamico = `Contrarreloj: ${subtema.titulo}`;
-    else tituloDinamico = `Margen cero: ${subtema.titulo}`;
-    lema = tema.lema;
+    const mod = indiceEnMetodo % 3;
+    if (mod === 0) tituloDinamico = `Sin red (${metodo.tituloCorto}): ${tema.titulo}`;
+    else if (mod === 1) tituloDinamico = `Contrarreloj (${metodo.tituloCorto}): ${subtema.titulo}`;
+    else tituloDinamico = `Margen cero (${metodo.tituloCorto}): ${subtema.titulo}`;
   } else if (arco === "puente" && puenteBase) {
     const destino = obtenerMateria(puenteBase.materiaDestinoId);
-    tituloDinamico = `Puente a ${destino.nombre}: ${puenteBase.titulo}`;
+    tituloDinamico = `Puente a ${destino.nombre} (${metodo.tituloCorto}): ${puenteBase.titulo}`;
     lema = puenteBase.lema;
     puenteConNombre = {
       ...puenteBase,
       materiaDestinoNombre: destino.nombre,
     };
   } else {
-    const esUltimo = indiceLocalZeroBased === totalTema - 1;
-    tituloDinamico = esUltimo ? `Boss del tema: ${tema.titulo}` : `Prueba de campo: ${tema.titulo}`;
-    lema = tema.lema;
+    const esUltimo = indiceEnMetodo === totalEnMetodo - 1;
+    tituloDinamico = esUltimo
+      ? `Boss (${metodo.tituloCorto}): ${tema.titulo}`
+      : `Prueba de campo (${metodo.tituloCorto}): ${tema.titulo}`;
   }
 
   const override = configTutor.overridesNodo[id];
@@ -185,6 +248,9 @@ export function construirDescriptorNodo(params: {
     indiceGlobalBloque,
     indiceLocalTema: indiceLocalZeroBased + 1,
     totalTema,
+    metodo,
+    indiceEnMetodo: indiceEnMetodo + 1,
+    totalEnMetodo,
     tituloDinamico,
     etiquetaCompleta: `#${indiceGlobalBloque} · ${tituloDinamico}`,
     lema,
@@ -199,8 +265,8 @@ export function construirDescriptorNodo(params: {
 }
 
 /**
- * Genera al vuelo únicamente la ventana visible del tema activo (por defecto máx. 30 nodos),
- * garantizando 60 FPS incluso cuando el bloque escala hasta 1,000 nodos.
+ * Genera al vuelo únicamente la ventana visible del tema activo (máx. 24 nodos en DOM),
+ * permitiendo saltar en 1 clic a cualquiera de los 7–8 métodos de resolución del tema.
  */
 export function generarSectorNodos(params: {
   materiaId: MateriaId;
@@ -215,13 +281,14 @@ export function generarSectorNodos(params: {
     bloque,
     indiceTemaActivo,
     offsetVentana = 0,
-    limiteVentana = 30,
+    limiteVentana = 24,
     configTutor = CONFIG_TUTOR_VACIA,
   } = params;
 
   const temasEfectivos = resolverTemasEfectivosBloque(materiaId, bloque, configTutor);
   const idxSeguro = Math.max(0, Math.min(temasEfectivos.length - 1, indiceTemaActivo));
   const temaActivo = temasEfectivos[idxSeguro];
+  const rangosMetodos = calcularRangosMetodos(materiaId, bloque, temaActivo);
 
   let offsetGlobalTema = 0;
   let totalNodosBloque = 0;
@@ -230,8 +297,11 @@ export function generarSectorNodos(params: {
     totalNodosBloque += temasEfectivos[i].nodosPorTema;
   }
 
-  const limiteSeguro = Math.max(1, Math.min(50, limiteVentana));
-  const offsetSeguro = Math.max(0, Math.min(Math.max(0, temaActivo.nodosPorTema - 1), offsetVentana));
+  const limiteSeguro = Math.max(1, Math.min(30, limiteVentana));
+  const offsetSeguro = Math.max(
+    0,
+    Math.min(Math.max(0, temaActivo.nodosPorTema - 1), offsetVentana)
+  );
   const fin = Math.min(temaActivo.nodosPorTema, offsetSeguro + limiteSeguro);
 
   const nodosVentana: DescriptorNodo[] = [];
@@ -243,6 +313,7 @@ export function generarSectorNodos(params: {
         tema: temaActivo,
         indiceLocalZeroBased: i,
         offsetGlobalTema,
+        rangosMetodos,
         configTutor,
       })
     );
@@ -254,9 +325,64 @@ export function generarSectorNodos(params: {
     indiceTemaActivo: idxSeguro,
     totalNodosBloque,
     totalNodosTema: temaActivo.nodosPorTema,
+    rangosMetodos,
     offsetVentana: offsetSeguro,
     limiteVentana: limiteSeguro,
     nodosVentana,
+  };
+}
+
+export function obtenerSiguienteNodoPendiente(params: {
+  materiaId: MateriaId;
+  bloque: BloqueCurricular;
+  completadosIds: Record<string, { medallas: number }>;
+  configTutor?: ConfigCurricularTutor;
+}): {
+  nodo: DescriptorNodo;
+  indiceTema: number;
+  offsetVentana: number;
+} {
+  const { materiaId, bloque, completadosIds, configTutor = CONFIG_TUTOR_VACIA } = params;
+  const temas = resolverTemasEfectivosBloque(materiaId, bloque, configTutor);
+  let offsetGlobalTema = 0;
+
+  for (let tIdx = 0; tIdx < temas.length; tIdx++) {
+    const tema = temas[tIdx];
+    const rangos = calcularRangosMetodos(materiaId, bloque, tema);
+    for (let i = 0; i < tema.nodosPorTema; i++) {
+      const id = construirIdNodo(materiaId, bloque.id, tema.id, i);
+      const reg = completadosIds[id];
+      if (!reg || reg.medallas === 0) {
+        return {
+          nodo: construirDescriptorNodo({
+            materiaId,
+            bloque,
+            tema,
+            indiceLocalZeroBased: i,
+            offsetGlobalTema,
+            rangosMetodos: rangos,
+            configTutor,
+          }),
+          indiceTema: tIdx,
+          offsetVentana: Math.floor(i / 24) * 24,
+        };
+      }
+    }
+    offsetGlobalTema += tema.nodosPorTema;
+  }
+
+  const primerTema = temas[0];
+  return {
+    nodo: construirDescriptorNodo({
+      materiaId,
+      bloque,
+      tema: primerTema,
+      indiceLocalZeroBased: 0,
+      offsetGlobalTema: 0,
+      configTutor,
+    }),
+    indiceTema: 0,
+    offsetVentana: 0,
   };
 }
 
@@ -270,6 +396,7 @@ export function generarSesionPreguntasNodo(
     materiaId: nodo.materiaId,
     nivelBloque: nodo.nivelBloque,
     temaTitulo: nodo.temaTitulo,
+    metodo: nodo.metodo,
     modo,
     override: configTutor.overridesNodo[nodo.id],
   });

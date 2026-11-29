@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import {
   acotarNodosTema,
   claveBloque,
   claveTema,
   contarNodosBloque,
+  FACTOR_ESCALA_METODOS,
+  MAX_NODOS_TEMA,
+  MIN_NODOS_TEMA,
 } from "@/lib/curriculum/catalogo12Materias";
 import { construirIdNodo, resolverTemasEfectivosBloqueHelper } from "@/lib/curriculum/helpersAdmin";
 import type {
@@ -87,7 +91,8 @@ export function PanelAdminCurricular({
           titulo: tituloOverride.trim() || undefined,
           lema: lemaOverride.trim() || undefined,
           enunciado: enunciadoOverride.trim() || undefined,
-          respuestaNumerica: typeof numVal === "number" && Number.isFinite(numVal) ? numVal : undefined,
+          respuestaNumerica:
+            typeof numVal === "number" && Number.isFinite(numVal) ? numVal : undefined,
         },
       },
     });
@@ -117,27 +122,30 @@ export function PanelAdminCurricular({
   return (
     <SketchCard
       collapsible
-      title="🛠️ Panel Tutor · Escala de Nodos (10–50) y Overrides"
+      title="Panel Tutor · Escala por Métodos y Overrides"
       summaryRight={
-        <span>
-          {totalActual} nodos · 2N={umbralDificil}
+        <span className="inline-flex items-center gap-1.5">
+          <IconoDoodle nombre="herramienta" size={14} />
+          <span>
+            {totalActual} nodos · 2N={umbralDificil}
+          </span>
         </span>
       }
     >
       <div className="space-y-5">
-        {/* Escala rápida del bloque 100–1,000 */}
+        {/* Escala rápida del bloque 700–8,000 */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xs font-black text-[#123850]">
-              Escala del bloque (100–1,000 nodos): {totalActual}
+              Escala del bloque (700–8,000 nodos): {totalActual}
             </span>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: "Base", val: null },
-                { label: "100", val: 100 },
-                { label: "300", val: 300 },
-                { label: "600", val: 600 },
-                { label: "1,000", val: 1000 },
+                { label: "700", val: 700 },
+                { label: "1,500", val: 1500 },
+                { label: "4,000", val: 4000 },
+                { label: "8,000", val: 8000 },
               ].map((b) => (
                 <button
                   key={b.label}
@@ -154,7 +162,9 @@ export function PanelAdminCurricular({
           <div className="grid gap-2 sm:grid-cols-2">
             {bloque.temas.map((tema) => {
               const k = claveTema(materiaId, bloque.id, tema.id);
-              const val = configTutor.nodosPorTema[k] ?? tema.nodosPorTema;
+              const val =
+                configTutor.nodosPorTema[k] ??
+                Math.min(MAX_NODOS_TEMA, tema.nodosPorTema * FACTOR_ESCALA_METODOS);
               return (
                 <div
                   key={tema.id}
@@ -163,8 +173,8 @@ export function PanelAdminCurricular({
                   <span className="truncate text-xs font-bold text-[#123850]">{tema.titulo}</span>
                   <input
                     type="number"
-                    min={10}
-                    max={50}
+                    min={MIN_NODOS_TEMA}
+                    max={MAX_NODOS_TEMA}
                     value={val}
                     aria-label={`Nodos en ${tema.titulo}`}
                     onChange={(e) => cambiarNodosTema(tema.id, Number(e.target.value))}
@@ -199,7 +209,7 @@ export function PanelAdminCurricular({
             <input
               type="number"
               min={1}
-              max={50}
+              max={MAX_NODOS_TEMA}
               value={nodoLocalNum}
               onChange={(e) => setNodoLocalNum(Number(e.target.value) || 1)}
               placeholder="# en tema"

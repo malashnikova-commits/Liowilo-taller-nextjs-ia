@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AvatarIlustrado } from "@/components/sketch/IlustracionesDoodle";
 import { type Alumno, misionesCompletadas, TOTAL_MISIONES } from "@/lib/alumno-tipos";
 
 export function TarjetaAlumno({ alumno }: { alumno: Alumno }) {
@@ -12,9 +13,12 @@ export function TarjetaAlumno({ alumno }: { alumno: Alumno }) {
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#123850] bg-[#D69A3F]/20 text-2xl">
-            {alumno.emoji}
-          </span>
+          <AvatarIlustrado
+            avatar={alumno.emoji}
+            usuarioSlug={alumno.usuario}
+            size={46}
+            alt={`Avatar de ${alumno.nombre}`}
+          />
           <div className="min-w-0">
             <p className="truncate font-black leading-tight text-[#123850]">{alumno.nombre}</p>
             <p className="truncate font-mono text-xs font-bold text-[#123850]/70">
@@ -39,7 +43,7 @@ export function TarjetaAlumno({ alumno }: { alumno: Alumno }) {
           aria-label={`Avance de ${alumno.nombre}`}
         >
           <div
-            className="h-full rounded-full bg-[#D69A3F] transition-all duration-300 ease-out"
+            className="barra-rayada-oro h-full rounded-full transition-all duration-300 ease-out"
             style={{ width: `${porcentaje}%` }}
           />
         </div>

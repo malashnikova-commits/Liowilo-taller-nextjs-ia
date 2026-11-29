@@ -1,6 +1,5 @@
 import { evaluarDesdePorcentaje, type EvaluacionTrigonometrica } from "@/lib/circuloUnitario";
 import { obtenerMateria, resolverTemasEfectivosBloque } from "@/lib/curriculum/catalogo12Materias";
-import { construirIdNodo } from "@/lib/curriculum/generadorNodos";
 import {
   CONFIG_TUTOR_VACIA,
   type BloqueCurricular,
@@ -68,7 +67,6 @@ export interface ResumenMedallasMateria {
 
 export function calcularUmbralDificilBloque(totalNodosBloque: number): number {
   const n = Math.max(0, Math.round(totalNodosBloque));
-  // 2/3 de (3 * N) = exactamente 2 * N
   return Math.ceil((2 / 3) * (3 * n));
 }
 
@@ -134,7 +132,8 @@ export function evaluarIntentoNodo(params: {
   const prevMedallas = previo?.medallas ?? 0;
   const medallasFinales = Math.max(prevMedallas, medallasGanadas) as 0 | 1 | 2 | 3;
   const deltaMedallas = Math.max(0, medallasFinales - prevMedallas);
-  const xpPorNivel = medallasGanadas === 3 ? 40 : medallasGanadas === 2 ? 25 : medallasGanadas === 1 ? 15 : 0;
+  const xpPorNivel =
+    medallasGanadas === 3 ? 40 : medallasGanadas === 2 ? 25 : medallasGanadas === 1 ? 15 : 0;
   const xpGanado = medallasGanadas === 0 ? 0 : deltaMedallas > 0 ? xpPorNivel : 5;
 
   const nuevoRegistro: ProgresoNodo = {
@@ -158,6 +157,27 @@ export function evaluarIntentoNodo(params: {
   };
 }
 
+/**
+ * Parsea claves dispersas `${materiaId}__${bloqueId}__${temaId}__n${idx}` en O(|S|).
+ */
+function parsearClaveNodo(clave: string): {
+  materiaId: string;
+  bloqueId: string;
+  temaId: string;
+  indice: number;
+} | null {
+  const partes = clave.split("__");
+  if (partes.length !== 4 || !partes[3].startsWith("n")) return null;
+  const indice = Number(partes[3].slice(1));
+  if (!Number.isInteger(indice) || indice < 0) return null;
+  return {
+    materiaId: partes[0],
+    bloqueId: partes[1],
+    temaId: partes[2],
+    indice,
+  };
+}
+
 export function resumirMedallasTema(
   materiaId: MateriaId,
   bloqueId: string,
@@ -167,10 +187,12 @@ export function resumirMedallasTema(
   let medallasObtenidas = 0;
   let nodosCompletados = 0;
   let medallasDificiles = 0;
+  const prefijo = `${materiaId}__${bloqueId}__${tema.id}__n`;
 
-  for (let i = 0; i < tema.nodosPorTema; i++) {
-    const reg = mapaNodos[construirIdNodo(materiaId, bloqueId, tema.id, i)];
-    if (!reg) continue;
+  for (const [clave, reg] of Object.entries(mapaNodos)) {
+    if (!clave.startsWith(prefijo)) continue;
+    const idx = Number(clave.slice(prefijo.length));
+    if (!Number.isInteger(idx) || idx < 0 || idx >= tema.nodosPorTema) continue;
     if (reg.medallas > 0) {
       medallasObtenidas += reg.medallas;
       nodosCompletados++;
@@ -199,22 +221,27 @@ export function resumirMedallasBloque(
   configTutor: ConfigCurricularTutor = CONFIG_TUTOR_VACIA
 ): ResumenMedallasBloque {
   const temas = resolverTemasEfectivosBloque(materiaId, bloque, configTutor);
+  const limitePorTema = new Map<string, number>();
   let totalNodos = 0;
+  for (const tema of temas) {
+    totalNodos += tema.nodosPorTema;
+    limitePorTema.set(tema.id, tema.nodosPorTema);
+  }
+
   let medallasObtenidas = 0;
   let nodosCompletados = 0;
   let medallasDificiles = 0;
 
-  for (const tema of temas) {
-    totalNodos += tema.nodosPorTema;
-    for (let i = 0; i < tema.nodosPorTema; i++) {
-      const reg = mapaNodos[construirIdNodo(materiaId, bloque.id, tema.id, i)];
-      if (!reg) continue;
-      if (reg.medallas > 0) {
-        medallasObtenidas += reg.medallas;
-        nodosCompletados++;
-      }
-      if (reg.medallaDificil) medallasDificiles++;
+  for (const [clave, reg] of Object.entries(mapaNodos)) {
+    const parsed = parsearClaveNodo(clave);
+    if (!parsed || parsed.materiaId !== materiaId || parsed.bloqueId !== bloque.id) continue;
+    const maxTema = limitePorTema.get(parsed.temaId);
+    if (maxTema === undefined || parsed.indice >= maxTema) continue;
+    if (reg.medallas > 0) {
+      medallasObtenidas += reg.medallas;
+      nodosCompletados++;
     }
+    if (reg.medallaDificil) medallasDificiles++;
   }
 
   const maxMedallas = totalNodos * 3;

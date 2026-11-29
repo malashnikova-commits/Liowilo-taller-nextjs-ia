@@ -14,10 +14,12 @@ export const CATALOGO_12_MATERIAS: MateriaCurricular[] = [
   ...MATERIAS_7_A_12,
 ];
 
-export const MIN_NODOS_TEMA = 10;
-export const MAX_NODOS_TEMA = 50;
-export const MIN_NODOS_BLOQUE = 100;
-export const MAX_NODOS_BLOQUE = 1000;
+// Expansión >= 7x: cada tema se divide en 7 u 8 métodos de resolución (10 a 50 nodos por método)
+export const FACTOR_ESCALA_METODOS = 7;
+export const MIN_NODOS_TEMA = 70;
+export const MAX_NODOS_TEMA = 400;
+export const MIN_NODOS_BLOQUE = 700;
+export const MAX_NODOS_BLOQUE = 8000;
 
 export function claveTema(materiaId: MateriaId, bloqueId: string, temaId: string): string {
   return `${materiaId}::${bloqueId}::${temaId}`;
@@ -46,11 +48,15 @@ export function acotarObjetivoBloque(valor: number): number {
   return Math.max(MIN_NODOS_BLOQUE, Math.min(MAX_NODOS_BLOQUE, Math.round(valor)));
 }
 
+function calcularBaseExpandidaTema(materiaId: MateriaId, tema: TemaCurricular): number {
+  const factor =
+    materiaId === "trigonometria" && tema.id === "angulos-rad" ? 8 : FACTOR_ESCALA_METODOS;
+  return acotarNodosTema(tema.nodosPorTema * factor);
+}
+
 /**
- * Resuelve los temas efectivos de un bloque aplicando los valores configurados por el Tutor
- * y garantizando siempre:
- * - cada tema tiene entre 10 y 50 nodos
- * - la suma total del bloque está entre 100 y 1,000 nodos
+ * Resuelve los temas efectivos de un bloque aplicando el factor >= 7x por métodos de resolución,
+ * los ajustes configurados por el Tutor y garantizando [70..400] nodos/tema y [700..8,000] nodos/bloque.
  */
 export function resolverTemasEfectivosBloque(
   materiaId: MateriaId,
@@ -59,9 +65,10 @@ export function resolverTemasEfectivosBloque(
 ): TemaCurricular[] {
   const temasBase: TemaCurricular[] = bloque.temas.map((tema) => {
     const override = configTutor.nodosPorTema[claveTema(materiaId, bloque.id, tema.id)];
+    const base = calcularBaseExpandidaTema(materiaId, tema);
     return {
       ...tema,
-      nodosPorTema: acotarNodosTema(override ?? tema.nodosPorTema),
+      nodosPorTema: acotarNodosTema(override ?? base),
     };
   });
 
@@ -72,7 +79,6 @@ export function resolverTemasEfectivosBloque(
   let sumaActual = temasBase.reduce((acc, t) => acc + t.nodosPorTema, 0);
   const metaMinima = Math.max(MIN_NODOS_BLOQUE, objetivo);
 
-  // Si se fijó un objetivo explícito menor a la suma actual (y >= 100), ajustamos hacia abajo sin bajar de 10/tema
   if (tieneObjetivo && sumaActual > objetivo) {
     let excedente = sumaActual - objetivo;
     for (let i = temasBase.length - 1; i >= 0 && excedente > 0; i--) {
@@ -86,7 +92,6 @@ export function resolverTemasEfectivosBloque(
     sumaActual = temasBase.reduce((acc, t) => acc + t.nodosPorTema, 0);
   }
 
-  // Si supera 1,000 nodos en cualquier caso, recortamos hasta 1,000
   if (sumaActual > MAX_NODOS_BLOQUE) {
     let excedente = sumaActual - MAX_NODOS_BLOQUE;
     for (let i = temasBase.length - 1; i >= 0 && excedente > 0; i--) {
@@ -100,11 +105,9 @@ export function resolverTemasEfectivosBloque(
     return temasBase;
   }
 
-  // Si falta para llegar al mínimo (100 o el objetivo del Tutor <= 1000)
   if (sumaActual < metaMinima) {
     let faltante = Math.min(MAX_NODOS_BLOQUE, metaMinima) - sumaActual;
 
-    // 1) Si el Tutor fijó objetivo, primero escalamos temas base hasta 50 cuando haga falta
     if (tieneObjetivo) {
       let idx = 0;
       while (faltante > 0 && idx < temasBase.length * 40) {
@@ -120,19 +123,17 @@ export function resolverTemasEfectivosBloque(
       }
     }
 
-    // 2) Si aún falta (p.ej. para alcanzar 100 con temas en 10, o para escalar a 1,000 nodos),
-    // agregamos Sub-módulos de Práctica en Espiral con [10..50] nodos cada uno
     let ciclo = 1;
     while (faltante > 0 && temasBase.length < 35) {
       const plantilla = temasBase[(ciclo - 1) % bloque.temas.length];
       let nodosSub = Math.min(MAX_NODOS_TEMA, Math.max(MIN_NODOS_TEMA, faltante));
 
-      // Evitar que el último residuo quede < 10 ajustando el sub-módulo anterior
       if (faltante > MAX_NODOS_TEMA && faltante - MAX_NODOS_TEMA < MIN_NODOS_TEMA) {
         nodosSub = faltante - MIN_NODOS_TEMA;
       } else if (faltante < MIN_NODOS_TEMA && temasBase.length > 0) {
-        // Rebalancear tomando prestado de un tema que tenga > 10
-        const donanteIdx = temasBase.findIndex((x) => x.nodosPorTema >= MIN_NODOS_TEMA + (MIN_NODOS_TEMA - faltante));
+        const donanteIdx = temasBase.findIndex(
+          (x) => x.nodosPorTema >= MIN_NODOS_TEMA + (MIN_NODOS_TEMA - faltante)
+        );
         if (donanteIdx >= 0) {
           const prestamo = MIN_NODOS_TEMA - faltante;
           temasBase[donanteIdx] = {
@@ -148,7 +149,7 @@ export function resolverTemasEfectivosBloque(
         ...plantilla,
         id: `${plantilla.id}-espiral-${ciclo}`,
         titulo: `Espiral Práctica ${ciclo} · ${plantilla.titulo}`,
-        lema: `Consolidación intensiva: ${plantilla.lema}`,
+        lema: `Consolidación por métodos: ${plantilla.lema}`,
         nodosPorTema: acotarNodosTema(nodosSub),
         esSubmoduloPractica: true,
       });

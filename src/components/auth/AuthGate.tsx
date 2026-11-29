@@ -2,11 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { FondoTematico } from "@/components/sketch/FondoTematico";
+import {
+  AvatarIlustrado,
+  IconoDoodle,
+  OPCIONES_AVATAR_ILUSTRADO,
+} from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { type RolPlataforma } from "@/lib/auth";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
-
-const AVATARES = ["👽", "🦊", "🚀", "🎨", "🦉", "⚡"];
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { usuario, hidratado, iniciarSesion, registrar } = useAuth();
@@ -15,7 +19,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [identificador, setIdentificador] = useState("");
   const [password, setPassword] = useState("");
   const [alias, setAlias] = useState("");
-  const [avatar, setAvatar] = useState("👽");
+  const [avatar, setAvatar] = useState<string>("cohete");
   const [rol, setRol] = useState<RolPlataforma>("alumnado");
   const [codigoTutor, setCodigoTutor] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +64,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <SketchCard variant="principal" className="p-6 sm:p-8">
+    <div className="relative mx-auto max-w-md px-4 py-12">
+      <FondoTematico apartado="auth" />
+      <SketchCard variant="principal" className="nota-cinta relative z-10 p-6 sm:p-8">
         <div className="mb-5 flex gap-2">
           <button
             type="button"
@@ -160,23 +165,31 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 />
               </div>
 
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Avatar">
-                {AVATARES.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      setAvatar(em);
-                    }}
-                    aria-pressed={avatar === em}
-                    className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#123850] text-lg ${
-                      avatar === em ? "bg-[#D69A3F]" : "bg-[#FEFEFA]"
-                    }`}
-                  >
-                    {em}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <span className="block font-mono text-xs font-black text-[#123850]">
+                  Avatar ilustrado
+                </span>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Avatar ilustrado">
+                  {OPCIONES_AVATAR_ILUSTRADO.map((op) => (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        setAvatar(op.id);
+                      }}
+                      aria-pressed={avatar === op.id}
+                      aria-label={op.etiqueta}
+                      className={`cursor-pointer rounded-full border-2 p-0.5 transition-transform hover:-translate-y-0.5 ${
+                        avatar === op.id
+                          ? "border-[#123850] bg-[#D69A3F] ring-2 ring-[#D69A3F]"
+                          : "border-[#123850]/30 bg-[#FEFEFA]"
+                      }`}
+                    >
+                      <AvatarIlustrado avatar={op.id} size={36} alt={op.etiqueta} />
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -189,11 +202,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
                       setRol("alumnado");
                     }}
                     aria-pressed={rol === "alumnado"}
-                    className={`cursor-pointer rounded-xl border-2 border-[#123850] py-1.5 font-mono text-xs font-black ${
+                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#123850] py-1.5 font-mono text-xs font-black ${
                       rol === "alumnado" ? "bg-[#D69A3F]" : "bg-[#FEFEFA]"
                     }`}
                   >
-                    🎒 Alumnado
+                    <IconoDoodle nombre="mochila" size={14} />
+                    <span>Alumnado</span>
                   </button>
                   <button
                     type="button"
@@ -202,13 +216,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
                       setRol("tutor");
                     }}
                     aria-pressed={rol === "tutor"}
-                    className={`cursor-pointer rounded-xl border-2 border-[#123850] py-1.5 font-mono text-xs font-black ${
+                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#123850] py-1.5 font-mono text-xs font-black ${
                       rol === "tutor"
                         ? "bg-[#123850] text-[#FEFEFA]"
                         : "bg-[#FEFEFA] text-[#123850]"
                     }`}
                   >
-                    🔑 Tutor
+                    <IconoDoodle nombre="llave" size={14} />
+                    <span>Tutor</span>
                   </button>
                 </div>
               </div>

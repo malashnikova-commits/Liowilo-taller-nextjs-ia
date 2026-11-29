@@ -1,5 +1,6 @@
 "use client";
 
+import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import {
@@ -32,7 +33,7 @@ interface MapaSinuosoVirtualizadoProps {
   onReclamarCofre: (claveTema: string) => void;
 }
 
-const TAMANO_VENTANA = 30;
+const TAMANO_VENTANA = 24;
 
 export function MapaSinuosoVirtualizado({
   materiaId,
@@ -68,8 +69,8 @@ export function MapaSinuosoVirtualizado({
 
   return (
     <SketchCard variant="principal" className="p-5 sm:p-6">
-      {/* Barra de salto rápido virtualizado (1 tema / ventana a la vez) */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-dashed border-[#123850]/30 pb-4">
+      {/* Barra de salto rápido virtualizado (Tema + Ventana) */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <select
             aria-label="Seleccionar tema del bloque"
@@ -85,14 +86,14 @@ export function MapaSinuosoVirtualizado({
               return (
                 <option key={tema.id} value={idx}>
                   {idx + 1}/{sector.temasEfectivos.length} · {tema.titulo} ({r.nodosCompletados}/
-                  {tema.nodosPorTema} · {r.medallasObtenidas}★)
+                  {tema.nodosPorTema})
                 </option>
               );
             })}
           </select>
 
           {totalVentanas > 1 && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {Array.from({ length: totalVentanas }, (_, vIdx) => {
                 const inicio = vIdx * TAMANO_VENTANA + 1;
                 const fin = Math.min(sector.totalNodosTema, (vIdx + 1) * TAMANO_VENTANA);
@@ -105,7 +106,7 @@ export function MapaSinuosoVirtualizado({
                       playPop();
                       onCambiarVentana(vIdx * TAMANO_VENTANA);
                     }}
-                    className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black ${
+                    className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2 py-1 font-mono text-[11px] font-black ${
                       activa ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
                     }`}
                   >
@@ -123,10 +124,36 @@ export function MapaSinuosoVirtualizado({
             playPop();
             onIrNodoActual();
           }}
-          className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
         >
-          📍 Ir a mi nodo actual
+          <IconoDoodle nombre="pin" size={14} />
+          <span>Ir a mi nodo actual</span>
         </button>
+      </div>
+
+      {/* Selector directo de Métodos de Resolución (M1..M7/M8) en 1 clic */}
+      <div className="mb-5 flex flex-wrap gap-1.5 border-b-2 border-dashed border-[#123850]/30 pb-4">
+        {sector.rangosMetodos.map((r) => {
+          const finRango = r.inicioIndiceLocal + r.cantidadNodos;
+          const activo =
+            sector.offsetVentana >= r.inicioIndiceLocal && sector.offsetVentana < finRango;
+          return (
+            <button
+              key={r.metodo.id}
+              type="button"
+              onClick={() => {
+                playPop();
+                onCambiarVentana(r.inicioIndiceLocal);
+              }}
+              title={r.metodo.tituloMetodo}
+              className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black transition-transform hover:-translate-y-0.5 ${
+                activo ? "bg-[#123850] text-[#FEFEFA]" : "bg-[#FEFEFA] text-[#123850]"
+              }`}
+            >
+              {r.metodo.tituloCorto} ({r.cantidadNodos})
+            </button>
+          );
+        })}
       </div>
 
       {/* Cabecera del Tema activo */}
@@ -138,8 +165,11 @@ export function MapaSinuosoVirtualizado({
           <p className="text-xs font-medium text-[#123850]/70">“{sector.temaActivo.lema}”</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xs font-black text-[#123850]">
-            {resumenTema.medallasObtenidas}/{resumenTema.maxMedallas} ★
+          <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-[#123850]">
+            <span>
+              {resumenTema.medallasObtenidas}/{resumenTema.maxMedallas}
+            </span>
+            <IconoDoodle nombre="estrella" size={14} />
           </span>
           <UnitCircleBadge
             grados={resumenTema.evaluacionCirculo.grados}
@@ -157,10 +187,14 @@ export function MapaSinuosoVirtualizado({
           const completado = medallas > 0;
           const dificilListo = nodoTieneModoDificilDisponible(reg, bloqueDificilDesbloqueado);
 
-          // Nodo desbloqueado secuencialmente dentro del tema (primer nodo o previo completado)
           const previoId =
             nodo.indiceLocalTema > 1
-              ? construirIdNodo(materiaId, bloque.id, sector.temaActivo.id, nodo.indiceLocalTema - 2)
+              ? construirIdNodo(
+                  materiaId,
+                  bloque.id,
+                  sector.temaActivo.id,
+                  nodo.indiceLocalTema - 2
+                )
               : null;
           const previoHecho = previoId ? (mapaNodos[previoId]?.medallas ?? 0) > 0 : true;
           const disponible = completado || previoHecho;
@@ -168,14 +202,14 @@ export function MapaSinuosoVirtualizado({
 
           const iconoArco =
             nodo.arco === "boss"
-              ? "👑"
+              ? "corona"
               : nodo.arco === "puente"
-                ? "🌉"
+                ? "puente"
                 : nodo.arco === "condicion"
-                  ? "⏱️"
+                  ? "reloj"
                   : nodo.arco === "taller"
-                    ? "🛠️"
-                    : "🌱";
+                    ? "herramienta"
+                    : "semilla";
 
           return (
             <div key={nodo.id} className="flex w-full max-w-md flex-col items-center">
@@ -199,30 +233,30 @@ export function MapaSinuosoVirtualizado({
                         : "border-dashed bg-[#FEFEFA] text-[#123850]/70"
                   }`}
                 >
-                  <span className="text-base leading-none">{disponible ? iconoArco : "🔒"}</span>
+                  <IconoDoodle nombre={disponible ? iconoArco : "candado"} size={18} />
                   <span className="mt-0.5 text-[10px] leading-none">#{nodo.indiceGlobalBloque}</span>
 
                   {dificilListo && (
                     <span
                       title="Modo Difícil habilitado"
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#123850] bg-[#123850] text-[10px] text-[#FEFEFA]"
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#123850] bg-[#FEFEFA]"
                     >
-                      {reg?.medallaDificil ? "⚡" : "★"}
+                      <IconoDoodle nombre={reg?.medallaDificil ? "rayo" : "estrella"} size={11} />
                     </span>
                   )}
                 </button>
 
-                {/* Estrellas 0–3 */}
-                <div className="mt-1 flex items-center gap-0.5 font-mono text-xs font-black text-[#123850]">
+                {/* Estrellas 0–3 vectoriales */}
+                <div className="mt-1 flex items-center gap-0.5">
                   {[1, 2, 3].map((n) => (
-                    <span key={n} className={medallas >= n ? "text-[#D69A3F]" : "text-[#123850]/30"}>
-                      ★
+                    <span key={n} className={medallas >= n ? "opacity-100" : "opacity-25"}>
+                      <IconoDoodle nombre="estrella" size={12} />
                     </span>
                   ))}
                 </div>
 
                 {/* Nombre dinámico obligatorio */}
-                <p className="mt-0.5 max-w-[230px] text-center text-xs font-black leading-tight text-[#123850]">
+                <p className="mt-0.5 max-w-[240px] text-center text-xs font-black leading-tight text-[#123850]">
                   {nodo.etiquetaCompleta}
                 </p>
               </div>
@@ -251,7 +285,7 @@ export function MapaSinuosoVirtualizado({
               type="button"
               disabled={!temaCompleto || cofreYaReclamado}
               onClick={() => onReclamarCofre(claveCofre)}
-              className={`cursor-pointer rounded-2xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 ${
                 cofreYaReclamado
                   ? "bg-[#FEFEFA] text-[#123850]/70"
                   : temaCompleto
@@ -259,11 +293,14 @@ export function MapaSinuosoVirtualizado({
                     : "bg-[#FEFEFA] text-[#123850]"
               }`}
             >
-              {cofreYaReclamado
-                ? "🎁 Cofre del tema reclamado (+50 XP)"
-                : temaCompleto
-                  ? "🎁 Reclamar cofre del tema (+50 XP + ♥)"
-                  : `🎁 Cofre de cierre (${resumenTema.nodosCompletados}/${sector.totalNodosTema})`}
+              <IconoDoodle nombre="cofre" size={15} />
+              <span>
+                {cofreYaReclamado
+                  ? "Cofre del tema reclamado (+50 XP)"
+                  : temaCompleto
+                    ? "Reclamar cofre del tema (+50 XP)"
+                    : `Cofre de cierre (${resumenTema.nodosCompletados}/${sector.totalNodosTema})`}
+              </span>
             </button>
           </div>
         )}

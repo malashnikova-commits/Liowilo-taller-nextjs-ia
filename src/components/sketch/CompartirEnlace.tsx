@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { playPop, playToggle } from "@/lib/sonidosGlobal";
 import { esEntornoLocalNavegador } from "@/lib/storage/powershellBridge";
 import { supabaseConfigurado } from "@/lib/supabase";
@@ -63,11 +64,12 @@ export function CompartirEnlace() {
           playToggle(sig);
           setAbierto(sig);
         }}
-        className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-2.5 py-1 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
           abierto ? "bg-[#D69A3F]" : "bg-[#FEFEFA]"
         }`}
       >
-        🔗 Compartir
+        <IconoDoodle nombre="enlace" size={14} />
+        <span>Compartir</span>
       </button>
 
       {abierto && (

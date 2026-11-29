@@ -1,3 +1,4 @@
+import type { MetodoResolucion } from "./metodosResolucion";
 import type { MateriaId, OverrideNodoTutor } from "./types";
 
 export type TipoPregunta = "opcion_multiple" | "numerico" | "ordenar_pasos";
@@ -38,6 +39,17 @@ export function crearPRNG(seed: number): () => number {
 
 function entero(rng: () => number, min: number, max: number): number {
   return min + Math.floor(rng() * (max - min + 1));
+}
+
+function mcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
 }
 
 function barajar<T>(lista: T[], rng: () => number): T[] {
@@ -82,7 +94,10 @@ function crearOrdenarPasos(
   rng: () => number
 ): PreguntaNodo {
   let pasosDesordenados = barajar(pasosOrdenCorrecto, rng);
-  if (pasosDesordenados.every((p, idx) => p === pasosOrdenCorrecto[idx]) && pasosOrdenCorrecto.length > 1) {
+  if (
+    pasosDesordenados.every((p, idx) => p === pasosOrdenCorrecto[idx]) &&
+    pasosOrdenCorrecto.length > 1
+  ) {
     pasosDesordenados = [...pasosOrdenCorrecto.slice(1), pasosOrdenCorrecto[0]];
   }
   return {
@@ -95,18 +110,356 @@ function crearOrdenarPasos(
   };
 }
 
+function generarPreguntasConversionAngular(
+  nodoId: string,
+  metodo: MetodoResolucion,
+  esDificil: boolean,
+  rng: () => number
+): PreguntaNodo[] | null {
+  const escala = esDificil ? 2 : 1;
+
+  switch (metodo.tipoCalculo) {
+    case "dms_desde_decimal": {
+      const g = entero(rng, 12, 85 * escala);
+      const m = entero(rng, 6, 54);
+      const s = entero(rng, 12, 48);
+      const decimal = Math.round((g + m / 60 + s / 3600) * 10000) / 10000;
+      const dmsStr = `${g}° ${m}' ${s}''`;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-dms1`,
+          `[Método: ${metodo.tituloMetodo}] Convierte ${decimal}° a grados, minutos y segundos:`,
+          dmsStr,
+          [`${g}° ${m + 1}' ${s}''`, `${g}° ${Math.max(1, m - 2)}' ${s}''`, `${g + 1}° ${m}' ${s}''`],
+          "Toma la parte entera G, multiplica el decimal por 60 para M' y el nuevo decimal por 60 para S''.",
+          rng
+        ),
+        {
+          id: `${nodoId}-dms2`,
+          tipo: "numerico",
+          enunciado: `Si tienes ${g}.5°, ¿cuántos minutos enteros (M') tiene su parte fraccionaria?`,
+          pista: "0.5° × 60 = 30'.",
+          respuestaNumerica: 30,
+          tolerancia: 0.01,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-dms3`,
+          "Ordena los pasos para convertir un ángulo decimal D° a G° M' S'':",
+          [
+            "Tomar la parte entera G = ⌊D⌋",
+            "Multiplicar la parte decimal (D - G) por 60",
+            "Tomar la parte entera del resultado como minutos M'",
+            "Multiplicar el resto decimal de minutos por 60 para obtener S''",
+          ],
+          "Extrae enteros sucesivos multiplicando cada residuo decimal por 60.",
+          rng
+        ),
+      ];
+    }
+
+    case "decimal_desde_dms": {
+      const g = entero(rng, 15, 70 * escala);
+      const m = [15, 30, 45][entero(rng, 0, 2)];
+      const s = [0, 18, 36][entero(rng, 0, 2)];
+      const dec = Math.round((g + m / 60 + s / 3600) * 10000) / 10000;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-dec1`,
+          `[Método: ${metodo.tituloMetodo}] Convierte ${g}° ${m}' ${s}'' a grados decimales:`,
+          `${dec}°`,
+          [`${g + m / 100}°`, `${Math.round((dec + 0.25) * 1000) / 1000}°`, `${g + Math.round((m / 60) * 10) / 10 + 0.5}°`],
+          "Suma G + M/60 + S/3600.",
+          rng
+        ),
+        {
+          id: `${nodoId}-dec2`,
+          tipo: "numerico",
+          enunciado: `Convierte ${g}° 30' 0'' a grados decimales exactos.`,
+          pista: "30 minutos equivalen a 30/60 = 0.5°.",
+          respuestaNumerica: g + 0.5,
+          tolerancia: 0.01,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-dec3`,
+          "Ordena los pasos para convertir G° M' S'' a decimal:",
+          [
+            "Conservar los grados enteros G",
+            "Dividir los minutos M entre 60",
+            "Dividir los segundos S entre 3600",
+            "Sumar G + M/60 + S/3600",
+          ],
+          "Cada nivel sexagesimal se divide entre potencias de 60.",
+          rng
+        ),
+      ];
+    }
+
+    case "grados_a_radianes_pi": {
+      const grados = [30, 45, 60, 120, 135, 150, 210, 225, 240, 300, 315][entero(rng, 0, 10)];
+      const d = mcd(grados, 180);
+      const num = grados / d;
+      const den = 180 / d;
+      const frac = den === 1 ? `${num === 1 ? "" : num}π` : `${num === 1 ? "" : num}π/${den}`;
+      const radDec = Math.round(((grados * Math.PI) / 180) * 1000) / 1000;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-radpi1`,
+          `[Método: ${metodo.tituloMetodo}] Convierte ${grados}° a radianes exactos en función de π:`,
+          `${frac} rad`,
+          [`${num}π/${den + 1} rad`, `${num + 1}π/${den} rad`, `${grados}π/360 rad`],
+          "Multiplica por π/180 y simplifica usando el MCD.",
+          rng
+        ),
+        {
+          id: `${nodoId}-radpi2`,
+          tipo: "numerico",
+          enunciado: `Aproxima ${grados}° en radianes numéricos (3 decimales, π ≈ 3.1416).`,
+          pista: "Calcula grados × 3.14159 / 180.",
+          respuestaNumerica: radDec,
+          tolerancia: 0.02,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-radpi3`,
+          "Ordena los pasos para pasar grados a fracción exacta de π:",
+          [
+            "Escribir la razón Grados / 180°",
+            "Multiplicar por π formando (Grados·π)/180",
+            "Calcular el MCD entre Grados y 180",
+            "Dividir numerador y denominador entre el MCD",
+          ],
+          "Divide ambos entre su máximo común divisor.",
+          rng
+        ),
+      ];
+    }
+
+    case "dms_a_radianes": {
+      const g = entero(rng, 10, 60 * escala);
+      const m = 30;
+      const dec = g + m / 60;
+      const rad = Math.round(((dec * Math.PI) / 180) * 10000) / 10000;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-dmsr1`,
+          `[Método: ${metodo.tituloMetodo}] Convierte ${g}° ${m}' 0'' a radianes (4 decimales):`,
+          `${rad} rad`,
+          [
+            `${Math.round((rad + 0.12) * 10000) / 10000} rad`,
+            `${Math.round(((g * Math.PI) / 180) * 10000) / 10000} rad`,
+            `${Math.round((rad * 2) * 10000) / 10000} rad`,
+          ],
+          "Primero pasa a decimal (G + M/60) y luego multiplica por π/180.",
+          rng
+        ),
+        {
+          id: `${nodoId}-dmsr2`,
+          tipo: "numerico",
+          enunciado: `Calcula en radianes el ángulo ${g}° 30' 0'' (3 decimales).`,
+          pista: `(${g}.5) × π / 180.`,
+          respuestaNumerica: Math.round(rad * 1000) / 1000,
+          tolerancia: 0.02,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-dmsr3`,
+          "Ordena los pasos para convertir G° M' S'' a radianes:",
+          [
+            "Convertir minutos y segundos a fracción de grado (M/60 + S/3600)",
+            "Sumar a G para obtener el ángulo decimal D°",
+            "Multiplicar D° por π",
+            "Dividir el resultado entre 180",
+          ],
+          "Primero unifica a grados decimales y luego convierte a radianes.",
+          rng
+        ),
+      ];
+    }
+
+    case "radianes_pi_a_grados": {
+      const pares: [number, number][] = [
+        [1, 6],
+        [1, 4],
+        [1, 3],
+        [2, 3],
+        [3, 4],
+        [5, 6],
+        [5, 4],
+        [4, 3],
+        [7, 6],
+      ];
+      const [a, b] = pares[entero(rng, 0, pares.length - 1)];
+      const deg = Math.round((a / b) * 180);
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-rpid1`,
+          `[Método: ${metodo.tituloMetodo}] Convierte ${a === 1 ? "" : a}π/${b} rad a grados:`,
+          `${deg}°`,
+          [`${deg + 15}°`, `${Math.max(15, deg - 30)}°`, `${Math.round(180 / b)}°`],
+          "Sustituye π por 180° y multiplica por el numerador.",
+          rng
+        ),
+        {
+          id: `${nodoId}-rpid2`,
+          tipo: "numerico",
+          enunciado: `¿Cuántos grados son exactamente ${a === 1 ? "" : a}π/${b} radianes?`,
+          pista: "Calcula (a × 180) / b.",
+          respuestaNumerica: deg,
+          tolerancia: 0.01,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-rpid3`,
+          "Ordena los pasos para convertir aπ/b radianes a grados:",
+          [
+            "Escribir la multiplicación (aπ/b) · (180°/π)",
+            "Cancelar π en numerador y denominador",
+            "Multiplicar a por 180°",
+            "Dividir entre b para obtener los grados exactos",
+          ],
+          "Al multiplicar por 180°/π se cancela π inmediatamente.",
+          rng
+        ),
+      ];
+    }
+
+    case "radianes_a_dms": {
+      const rad = entero(rng, 1, esDificil ? 3 : 2);
+      const degDec = (rad * 180) / Math.PI;
+      const g = Math.floor(degDec);
+      const minTotal = (degDec - g) * 60;
+      const m = Math.floor(minTotal);
+      const s = Math.round((minTotal - m) * 60);
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-rdms1`,
+          `[Método: ${metodo.tituloMetodo}] ¿A qué ángulo sexagesimal equivale ${rad} rad?`,
+          `${g}° ${m}' ${s}''`,
+          [`${g + 2}° ${m}' ${s}''`, `${g}° ${Math.max(0, m - 5)}' ${s}''`, `${rad * 60}° 0' 0''`],
+          "Multiplica radianes por 180/π y convierte la parte decimal a minutos y segundos.",
+          rng
+        ),
+        {
+          id: `${nodoId}-rdms2`,
+          tipo: "numerico",
+          enunciado: `¿Cuántos grados enteros (G) tiene exactamente ${rad} radián(es)?`,
+          pista: "1 rad ≈ 57.2958°.",
+          respuestaNumerica: g,
+          tolerancia: 0.01,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-rdms3`,
+          "Ordena los pasos para convertir radianes numéricos a G° M' S'':",
+          [
+            "Multiplicar los radianes por 180 / π para obtener D°",
+            "Guardar la parte entera G = ⌊D⌋",
+            "Multiplicar (D - G) por 60 y extraer minutos enteros M'",
+            "Multiplicar la fracción restante de minutos por 60 para S''",
+          ],
+          "Primero convierte radianes a decimal y luego aplica desglose por 60.",
+          rng
+        ),
+      ];
+    }
+
+    case "coterminal": {
+      const vueltas = entero(rng, 1, 3 * escala);
+      const base = entero(rng, 20, 320);
+      const negativo = rng() > 0.5;
+      const anguloEntrada = negativo ? base - 360 * vueltas : base + 360 * vueltas;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-cot1`,
+          `[Método: ${metodo.tituloMetodo}] Halla el ángulo coterminal en [0°, 360°) para ${anguloEntrada}°:`,
+          `${base}°`,
+          [`${(base + 90) % 360}°`, `${360 - base}°`, `${Math.abs(anguloEntrada) % 180}°`],
+          "Suma o resta múltiplos enteros de 360° hasta caer entre 0° y 360°.",
+          rng
+        ),
+        {
+          id: `${nodoId}-cot2`,
+          tipo: "numerico",
+          enunciado: `Escribe el ángulo positivo menor a 360° coterminal con ${anguloEntrada}°.`,
+          pista: "Aplica ((θ mod 360) + 360) mod 360.",
+          respuestaNumerica: base,
+          tolerancia: 0.01,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-cot3`,
+          "Ordena los pasos para reducir un ángulo negativo o mayor a 360°:",
+          [
+            "Dividir el ángulo entre 360° para contar vueltas completas",
+            "Calcular el residuo respecto a 360°",
+            "Si el residuo es negativo, sumar 360°",
+            "Confirmar que el ángulo final está en [0°, 360°)",
+          ],
+          "El residuo positivo módulo 360° siempre da el coterminal principal.",
+          rng
+        ),
+      ];
+    }
+
+    case "arco_sector": {
+      const r = entero(rng, 3, 9 * escala);
+      const num = entero(rng, 1, 3);
+      const den = 2; // rad = num/2 => 0.5, 1, 1.5 rad
+      const thetaRad = num / den;
+      const arco = Math.round(r * thetaRad * 100) / 100;
+      return [
+        crearOpcionMultiple(
+          `${nodoId}-arc1`,
+          `[Método: ${metodo.tituloMetodo}] Con radio r = ${r} m y ángulo θ = ${thetaRad} rad, ¿cuál es la longitud de arco s?`,
+          `${arco} m`,
+          [`${r + thetaRad} m`, `${Math.round(r * r * thetaRad * 100) / 100} m`, `${Math.round((arco / 2) * 100) / 100} m`],
+          "Usa s = r · θ (siempre con θ en radianes).",
+          rng
+        ),
+        {
+          id: `${nodoId}-arc2`,
+          tipo: "numerico",
+          enunciado: `Calcula el área del sector circular (½·r²·θ) para r = ${r} y θ = ${thetaRad} rad.`,
+          pista: "Multiplica 0.5 × r² × θ.",
+          respuestaNumerica: Math.round(0.5 * r * r * thetaRad * 100) / 100,
+          tolerancia: 0.05,
+        },
+        crearOrdenarPasos(
+          `${nodoId}-arc3`,
+          "Ordena los pasos para calcular un arco cuando el ángulo viene en grados:",
+          [
+            "Convertir el ángulo de grados a radianes (θ_rad = θ° · π/180)",
+            "Verificar que el radio r esté en la unidad de longitud deseada",
+            "Multiplicar s = r · θ_rad",
+            "Reportar la longitud con sus unidades lineales",
+          ],
+          "La fórmula s = r·θ exige obligatoriamente que θ esté en radianes.",
+          rng
+        ),
+      ];
+    }
+
+    default:
+      return null;
+  }
+}
+
 export function generarPreguntasPorMateria(params: {
   nodoId: string;
   materiaId: MateriaId;
   nivelBloque: number;
   temaTitulo: string;
+  metodo?: MetodoResolucion;
   modo: "normal" | "dificil";
   override?: OverrideNodoTutor;
 }): PreguntaNodo[] {
-  const { nodoId, materiaId, nivelBloque, temaTitulo, modo, override } = params;
+  const { nodoId, materiaId, nivelBloque, temaTitulo, metodo, modo, override } = params;
   const esDificil = modo === "dificil";
   const rng = crearPRNG(hashSemilla(`${nodoId}::${modo}`));
   const escala = esDificil ? 2 : 1;
+  const etiquetaMetodo = metodo ? ` [${metodo.tituloCorto}]` : "";
+
+  if (metodo && materiaId === "trigonometria") {
+    const especificas = generarPreguntasConversionAngular(nodoId, metodo, esDificil, rng);
+    if (especificas) {
+      return especificas;
+    }
+  }
 
   let p1: PreguntaNodo;
   let p2: PreguntaNodo;
@@ -120,7 +473,7 @@ export function generarPreguntasPorMateria(params: {
       const res = a + b * c;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Evalúa respetando la jerarquía: ${a} + ${b} × ${c}`,
+        `[${temaTitulo}]${etiquetaMetodo} Evalúa respetando la jerarquía: ${a} + ${b} × ${c}`,
         String(res),
         [String((a + b) * c), String(res + c), String(Math.abs(res - b))],
         "Resuelve primero la multiplicación y después la suma.",
@@ -159,7 +512,7 @@ export function generarPreguntasPorMateria(params: {
       const rhs = a * x + b;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Si ${a}x + ${b} = ${rhs}, ¿cuál es el valor de x?`,
+        `[${temaTitulo}]${etiquetaMetodo} Si ${a}x + ${b} = ${rhs}, ¿cuál es el valor de x?`,
         String(x),
         [String(x + 2), String(Math.max(1, x - 1)), String(rhs - b)],
         "Resta el término independiente y divide entre el coeficiente de x.",
@@ -167,7 +520,6 @@ export function generarPreguntasPorMateria(params: {
       );
       const k = entero(rng, 2, 7 * escala);
       const m = entero(rng, 1, 5);
-      // det([[k, m], [1, k]]) = k^2 - m
       p2 = {
         id: `${nodoId}-p2`,
         tipo: "numerico",
@@ -192,14 +544,20 @@ export function generarPreguntasPorMateria(params: {
     }
 
     case "trigonometria": {
-      const gradosList = esDificil ? [30, 45, 60, 120, 135, 150, 210, 240, 300] : [30, 45, 60, 90, 180, 270];
+      const gradosList = esDificil
+        ? [30, 45, 60, 120, 135, 150, 210, 240, 300]
+        : [30, 45, 60, 90, 180, 270];
       const deg = gradosList[entero(rng, 0, gradosList.length - 1)];
       const cosVal = Math.round(Math.cos((deg * Math.PI) / 180) * 1000) / 1000;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] En el círculo unitario, ¿cuál es el signo o valor aproximado de cos(${deg}°)?`,
+        `[${temaTitulo}]${etiquetaMetodo} En el círculo unitario, ¿cuál es el valor aproximado de cos(${deg}°)?`,
         String(cosVal),
-        [String(-cosVal || 0.5), String(Math.round(Math.sin((deg * Math.PI) / 180) * 1000) / 1000), "1.5"],
+        [
+          String(-cosVal || 0.5),
+          String(Math.round(Math.sin((deg * Math.PI) / 180) * 1000) / 1000),
+          "1.5",
+        ],
         "Recuerda que cos(θ) corresponde a la coordenada horizontal X.",
         rng
       );
@@ -235,7 +593,7 @@ export function generarPreguntasPorMateria(params: {
       const arg = base ** exp;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Calcula log_${base}(${arg})`,
+        `[${temaTitulo}]${etiquetaMetodo} Calcula log_${base}(${arg})`,
         String(exp),
         [String(exp + 1), String(Math.max(1, exp - 1)), String(base * exp)],
         `Pregúntate: ¿a qué exponente hay que elevar ${base} para obtener ${arg}?`,
@@ -274,9 +632,13 @@ export function generarPreguntasPorMateria(params: {
       const vol = Math.round(Math.PI * r * r * h * 100) / 100;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] ¿Cuál es el volumen aproximado de un cilindro con radio r = ${r} y altura h = ${h}?`,
+        `[${temaTitulo}]${etiquetaMetodo} ¿Cuál es el volumen aproximado de un cilindro con radio r = ${r} y altura h = ${h}?`,
         `${vol}`,
-        [`${Math.round(vol / 3 * 100) / 100}`, `${Math.round(2 * Math.PI * r * h * 100) / 100}`, `${r * r * h}`],
+        [
+          `${Math.round((vol / 3) * 100) / 100}`,
+          `${Math.round(2 * Math.PI * r * h * 100) / 100}`,
+          `${r * r * h}`,
+        ],
         "El volumen del cilindro es π · r² · h.",
         rng
       );
@@ -314,7 +676,7 @@ export function generarPreguntasPorMateria(params: {
       const caras = 2 - vertices + aristas;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Para un poliedro esférico (χ = V - A + C = 2) con V = ${vertices} vértices y A = ${aristas} aristas, ¿cuántas caras C tiene?`,
+        `[${temaTitulo}]${etiquetaMetodo} Para un poliedro esférico (χ = V - A + C = 2) con V = ${vertices} y A = ${aristas}, ¿cuántas caras C tiene?`,
         String(caras),
         [String(caras + 2), String(Math.max(1, caras - 1)), String(vertices + aristas)],
         "Despeja C = 2 - V + A.",
@@ -349,17 +711,16 @@ export function generarPreguntasPorMateria(params: {
       const coef = entero(rng, 2, 6 * escala);
       const pot = entero(rng, 2, esDificil ? 5 : 4);
       const x0 = entero(rng, 1, 3);
-      const derivadaEnX0 = coef * pot * (x0 ** (pot - 1));
+      const derivadaEnX0 = coef * pot * x0 ** (pot - 1);
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Si f(x) = ${coef}x^${pot}, ¿cuánto vale su derivada f'(${x0})?`,
+        `[${temaTitulo}]${etiquetaMetodo} Si f(x) = ${coef}x^${pot}, ¿cuánto vale f'(${x0})?`,
         String(derivadaEnX0),
-        [String(coef * (x0 ** pot)), String(coef * pot * x0), String(derivadaEnX0 + coef)],
+        [String(coef * x0 ** pot), String(coef * pot * x0), String(derivadaEnX0 + coef)],
         "Aplica la regla d/dx(a·xⁿ) = a·n·x^(n-1) y evalúa en x₀.",
         rng
       );
       const b = entero(rng, 2, 4 * escala);
-      // Integral de 0 a b de 3x^2 dx = b^3
       p2 = {
         id: `${nodoId}-p2`,
         tipo: "numerico",
@@ -387,14 +748,13 @@ export function generarPreguntasPorMateria(params: {
       const k = entero(rng, 2, 6 * escala);
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Para f(x) = ${k}x + 1, si queremos |f(x) - f(a)| < ε, ¿qué δ basta elegir en términos de ε?`,
+        `[${temaTitulo}]${etiquetaMetodo} Para f(x) = ${k}x + 1, si |f(x) - f(a)| < ε, ¿qué δ basta elegir?`,
         `δ = ε / ${k}`,
         [`δ = ${k}ε`, `δ = ε / ${k + 1}`, `δ = ε²`],
         `|(${k}x + 1) - (${k}a + 1)| = ${k}|x - a| < ε.`,
         rng
       );
       const pSerie = entero(rng, 2, 4);
-      // Suma infinita de 1 / pSerie^n desde n=0 es 1 / (1 - 1/pSerie) = pSerie / (pSerie - 1)
       const sumaInf = Math.round((pSerie / (pSerie - 1)) * 1000) / 1000;
       p2 = {
         id: `${nodoId}-p2`,
@@ -406,7 +766,7 @@ export function generarPreguntasPorMateria(params: {
       };
       p3 = crearOrdenarPasos(
         `${nodoId}-p3`,
-        "Ordena los pasos para probar que una serie ∑aₙ converge usando el criterio del cociente:",
+        "Ordena los pasos para probar que ∑aₙ converge usando el criterio del cociente:",
         [
           "Formar el cociente |aₙ₊₁ / aₙ|",
           "Calcular el límite L = lim_{n→∞} |aₙ₊₁ / aₙ|",
@@ -425,9 +785,13 @@ export function generarPreguntasPorMateria(params: {
       const pct = Math.round((fav / tot) * 1000) / 10;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] En una urna hay ${fav} esferas doradas de ${tot} totales. ¿Cuál es P(dorada) en %?`,
+        `[${temaTitulo}]${etiquetaMetodo} En una urna hay ${fav} esferas doradas de ${tot} totales. ¿Cuál es P(dorada) en %?`,
         `${pct}%`,
-        [`${Math.round((100 - pct) * 10) / 10}%`, `${fav * 10}%`, `${Math.round((fav / (tot + 2)) * 1000) / 10}%`],
+        [
+          `${Math.round((100 - pct) * 10) / 10}%`,
+          `${fav * 10}%`,
+          `${Math.round((fav / (tot + 2)) * 1000) / 10}%`,
+        ],
         "Divide casos favorables entre casos totales y multiplica por 100.",
         rng
       );
@@ -463,7 +827,7 @@ export function generarPreguntasPorMateria(params: {
       const f = m * a;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Una masa de ${m} kg acelera a ${a} m/s². ¿Cuál es la fuerza neta en Newtons?`,
+        `[${temaTitulo}]${etiquetaMetodo} Una masa de ${m} kg acelera a ${a} m/s². ¿Cuál es la fuerza neta en Newtons?`,
         `${f} N`,
         [`${m + a} N`, `${Math.round((m / a) * 10) / 10} N`, `${f * 2} N`],
         "Segunda Ley de Newton: F = m · a.",
@@ -501,7 +865,7 @@ export function generarPreguntasPorMateria(params: {
       const fNyquist = fs / 2;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] Si muestreas una señal a f_s = ${fs} Hz, ¿cuál es la frecuencia máxima sin aliasing (Nyquist)?`,
+        `[${temaTitulo}]${etiquetaMetodo} Si muestreas a f_s = ${fs} Hz, ¿cuál es la frecuencia máxima sin aliasing (Nyquist)?`,
         `${fNyquist} Hz`,
         [`${fs} Hz`, `${fs * 2} Hz`, `${Math.round(fs / 4)} Hz`],
         "Criterio de Nyquist–Shannon: f_max ≤ f_s / 2.",
@@ -509,7 +873,6 @@ export function generarPreguntasPorMateria(params: {
       );
       const a = entero(rng, 2, 5);
       const b = entero(rng, 1, 4);
-      // H(s) = 1 / (s + a) -> polo en s = -a -> parte real -a
       p2 = {
         id: `${nodoId}-p2`,
         tipo: "numerico",
@@ -539,21 +902,19 @@ export function generarPreguntasPorMateria(params: {
       const i = Math.round((v / r) * 100) / 100;
       p1 = crearOpcionMultiple(
         `${nodoId}-p1`,
-        `[${temaTitulo}] En una resistencia R = ${r} Ω conectada a V = ${v} V, ¿cuánta corriente I circula?`,
+        `[${temaTitulo}]${etiquetaMetodo} En una resistencia R = ${r} Ω conectada a V = ${v} V, ¿cuánta corriente I circula?`,
         `${i} A`,
         [`${v * r} A`, `${v + r} A`, `${Math.round((r / v) * 100) / 100} A`],
         "Ley de Ohm: I = V / R.",
         rng
       );
-      const rOhm = entero(rng, 2, 8) * 10;
-      const cMicro = entero(rng, 2, 5);
-      // tau = R * C en ms si C está en mF, o usemos R en kOhm y C en uF -> tau = R_k * C_uF ms
       const rK = entero(rng, 2, 6);
+      const cMicro = entero(rng, 2, 5);
       const tauMs = rK * cMicro;
       p2 = {
         id: `${nodoId}-p2`,
         tipo: "numerico",
-        enunciado: `Calcula la constante de tiempo τ (en ms) de un circuito RC con R = ${rK} kΩ y C = ${cMicro} μF (ignora ${rOhm * 0}).`,
+        enunciado: `Calcula la constante de tiempo τ (en ms) de un circuito RC con R = ${rK} kΩ y C = ${cMicro} μF.`,
         pista: "1 kΩ · 1 μF = 10³ · 10⁻⁶ s = 1 ms.",
         respuestaNumerica: tauMs,
         tolerancia: 0.01,
@@ -574,9 +935,12 @@ export function generarPreguntasPorMateria(params: {
     }
   }
 
-  // Aplicar sobrescritura docente si el Tutor definió pregunta personalizada en el nodo
   if (override?.enunciado?.trim()) {
-    if (override.opciones && override.opciones.length >= 2 && typeof override.indiceCorrecto === "number") {
+    if (
+      override.opciones &&
+      override.opciones.length >= 2 &&
+      typeof override.indiceCorrecto === "number"
+    ) {
       p1 = {
         id: `${nodoId}-tutor-p1`,
         tipo: "opcion_multiple",
@@ -597,6 +961,8 @@ export function generarPreguntasPorMateria(params: {
     }
   }
 
-  // En bloques superiores o modo difícil rotamos el orden según nivelBloque para mantener variedad
-  return nivelBloque % 2 === 0 ? [p1, p3, p2] : [p1, p2, p3];
+  const rotacion = ((metodo?.indiceMetodo ?? 1) + nivelBloque) % 3;
+  if (rotacion === 1) return [p2, p1, p3];
+  if (rotacion === 2) return [p1, p3, p2];
+  return [p1, p2, p3];
 }
