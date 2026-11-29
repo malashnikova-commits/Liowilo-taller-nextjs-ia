@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { IconoDoodle, RetratoMentorSVG } from "@/components/sketch/IlustracionesDoodle";
+import { useMemo, useState } from "react";
+import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
+import { RetratoPersonajeSVG } from "@/components/sketch/RetratosPersonajesSVG";
 import { SketchCard } from "@/components/sketch/SketchCard";
-import { obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
-import { CATALOGO_MENTORES } from "@/lib/economia/mentores";
+import { CATALOGO_15_MATERIAS, obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
+import { CATALOGO_MENTORES, ERAS_HISTORICAS } from "@/lib/economia/mentores";
 import {
   CATALOGO_TIENDA,
   TASA_PUMA_POR_GARRITA,
@@ -26,6 +27,19 @@ interface PanelMentoresTiendaProps {
   onIniciarPracticaMentor: (mentorId: string) => void;
 }
 
+type FiltroEra =
+  | "todos"
+  | "fundamentales"
+  | "desbloqueados"
+  | "1"
+  | "2"
+  | "3"
+  | "4"
+  | "5"
+  | "6";
+
+const POR_PAGINA = 18;
+
 export function PanelMentoresTienda({
   pumaPesos,
   garritasCristal,
@@ -39,6 +53,39 @@ export function PanelMentoresTienda({
   onIniciarPracticaMentor,
 }: PanelMentoresTiendaProps) {
   const [mensajeEstado, setMensajeEstado] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEra, setFiltroEra] = useState<FiltroEra>("todos");
+  const [filtroMateria, setFiltroMateria] = useState<string>("todas");
+  const [pagina, setPagina] = useState(1);
+  const [fichasAbiertas, setFichasAbiertas] = useState<Record<string, boolean>>({});
+
+  const filtrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return CATALOGO_MENTORES.filter((m) => {
+      if (filtroEra === "fundamentales" && !m.esFundamentalMateria) return false;
+      if (filtroEra === "desbloqueados" && !unlockedAvatars.includes(m.id)) return false;
+      if (["1", "2", "3", "4", "5", "6"].includes(filtroEra) && String(m.eraId) !== filtroEra) {
+        return false;
+      }
+      if (filtroMateria !== "todas" && m.materiaDominanteId !== filtroMateria) return false;
+      if (q) {
+        const coincide =
+          m.nombre.toLowerCase().includes(q) ||
+          m.epoca.toLowerCase().includes(q) ||
+          m.aportacion.toLowerCase().includes(q) ||
+          String(m.numero) === q;
+        if (!coincide) return false;
+      }
+      return true;
+    });
+  }, [busqueda, filtroEra, filtroMateria, unlockedAvatars]);
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaSegura = Math.min(pagina, totalPaginas);
+  const paginaItems = useMemo(() => {
+    const inicio = (paginaSegura - 1) * POR_PAGINA;
+    return filtrados.slice(inicio, inicio + POR_PAGINA);
+  }, [filtrados, paginaSegura]);
 
   return (
     <div className="space-y-6">
@@ -130,24 +177,83 @@ export function PanelMentoresTienda({
         </div>
       </SketchCard>
 
-      {/* Avatares Mentores y Prácticas Especiales */}
+      {/* Enciclopedia de 138 Personajes Históricos + Mascota Base */}
       <SketchCard variant="principal" className="space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 className="inline-flex items-center gap-2 text-lg font-black text-[#123850]">
-            <IconoDoodle nombre="mentor" size={18} />
-            <span>Avatares Mentores y Prácticas Especiales</span>
-          </h2>
-          <p className="font-mono text-xs font-bold text-[#123850]/70">
-            Desbloquea científicos históricos con Garritas de Cristal para recibir consejos tácticos y misiones con +25% a +50% XP.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="inline-flex items-center gap-2 text-lg font-black text-[#123850]">
+              <IconoDoodle nombre="mentor" size={18} />
+              <span>Avatares Históricos y Fichas de Referencia ({filtrados.length})</span>
+            </h2>
+            <p className="font-mono text-xs font-bold text-[#123850]/70">
+              138 científicos y matemáticos de 6 eras históricas con ficha de referencia y 1 acompañante fundamental asignado a cada materia.
+            </p>
+          </div>
+
+          <span className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850]">
+            Desbloqueados: {unlockedAvatars.length}/{CATALOGO_MENTORES.length}
+          </span>
         </div>
 
+        {/* Filtros limpios */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <input
+            type="search"
+            aria-label="Buscar personaje histórico"
+            value={busqueda}
+            onChange={(e) => {
+              setBusqueda(e.target.value);
+              setPagina(1);
+            }}
+            placeholder="Buscar nombre, época, aporte o #…"
+            className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-bold text-[#123850]"
+          />
+
+          <select
+            aria-label="Filtrar por era o categoría"
+            value={filtroEra}
+            onChange={(e) => {
+              setFiltroEra(e.target.value as FiltroEra);
+              setPagina(1);
+            }}
+            className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]"
+          >
+            <option value="todos">Todos (138 personajes + mascota)</option>
+            <option value="fundamentales">15 Acompañantes Fundamentales</option>
+            <option value="desbloqueados">Solo desbloqueados</option>
+            {(["1", "2", "3", "4", "5", "6"] as const).map((eraKey) => (
+              <option key={eraKey} value={eraKey}>
+                {ERAS_HISTORICAS[Number(eraKey) as 1 | 2 | 3 | 4 | 5 | 6]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filtrar por materia"
+            value={filtroMateria}
+            onChange={(e) => {
+              setFiltroMateria(e.target.value);
+              setPagina(1);
+            }}
+            className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]"
+          >
+            <option value="todas">Todas las 15 materias</option>
+            {CATALOGO_15_MATERIAS.map((mat) => (
+              <option key={mat.id} value={mat.id}>
+                {mat.orden}. {mat.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Cuadrícula paginada */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CATALOGO_MENTORES.map((mentor) => {
+          {paginaItems.map((mentor) => {
             const desbloqueado = unlockedAvatars.includes(mentor.id);
             const equipado = activeAvatarId === mentor.id;
             const materia = obtenerMateria(mentor.materiaDominanteId);
             const bonoPct = Math.round(mentor.bonoPracticaXP * 100);
+            const fichaAbierta = Boolean(fichasAbiertas[mentor.id]);
 
             return (
               <SketchCard
@@ -158,20 +264,65 @@ export function PanelMentoresTienda({
                 <div className="space-y-2.5">
                   <div className="flex items-start gap-3">
                     <div className="shrink-0 rounded-full border-2 border-[#123850] bg-[#FEFEFA] p-0.5 shadow-[2px_2px_0px_#123850]">
-                      <RetratoMentorSVG mentorId={mentor.id} size={46} />
+                      <RetratoPersonajeSVG mentor={mentor} size={46} />
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-black text-[#123850]">{mentor.nombre}</h3>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {mentor.numero > 0 && (
+                          <span className="rounded border border-[#123850] bg-[#FEFEFA] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+                            #{mentor.numero}
+                          </span>
+                        )}
+                        {mentor.esFundamentalMateria && (
+                          <span className="rounded border border-[#123850] bg-[#D69A3F] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+                            Fundamental · {materia.nombre}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 truncate text-sm font-black text-[#123850]">
+                        {mentor.nombre}
+                      </h3>
                       <p className="font-mono text-[11px] font-bold text-[#123850]/75">
-                        {mentor.titulo}
+                        {mentor.epoca}
                       </p>
-                      <span className="mt-1 inline-block rounded border border-[#123850] bg-[#D69A3F]/25 px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
-                        +{bonoPct}% XP en {materia.nombre}
-                      </span>
                     </div>
                   </div>
 
-                  <p className="text-xs font-medium text-[#123850]/80">“{mentor.fraseGuia}”</p>
+                  <p className="text-xs font-medium text-[#123850]/85">{mentor.aportacion}</p>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        setFichasAbiertas((prev) => ({
+                          ...prev,
+                          [mentor.id]: !prev[mentor.id],
+                        }));
+                      }}
+                      aria-expanded={fichaAbierta}
+                      className="cursor-pointer rounded-lg border border-[#123850]/40 bg-[#FEFEFA] px-2.5 py-1 font-mono text-[10px] font-black text-[#123850] hover:bg-[#D69A3F]/20"
+                    >
+                      {fichaAbierta ? "Ocultar ficha de referencia" : "Ficha de referencia"}
+                    </button>
+
+                    {fichaAbierta && (
+                      <div className="mt-2 space-y-1 rounded-xl border-2 border-dashed border-[#123850]/40 bg-[#FEFEFA] p-2.5 text-[11px] text-[#123850]">
+                        <p>
+                          <strong>Periodo:</strong> {mentor.fichaReferencia.periodoHistorico}
+                        </p>
+                        <p>
+                          <strong>Era:</strong> {mentor.fichaReferencia.eraHistorica}
+                        </p>
+                        <p>
+                          <strong>Aportación:</strong> {mentor.fichaReferencia.aportacionClave}
+                        </p>
+                        <p>
+                          <strong>Rol:</strong> {mentor.fichaReferencia.rolEnPlataforma}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {desbloqueado ? (
@@ -182,7 +333,7 @@ export function PanelMentoresTienda({
                       onClick={() => {
                         playPop();
                         onEquiparMentor(mentor.id);
-                        setMensajeEstado(`Mentor activo: ${mentor.nombre}.`);
+                        setMensajeEstado(`Avatar activo: ${mentor.nombre}.`);
                       }}
                       className={`cursor-pointer rounded-xl border-2 border-[#123850] px-2.5 py-1.5 font-mono text-[11px] font-black ${
                         equipado
@@ -224,6 +375,39 @@ export function PanelMentoresTienda({
             );
           })}
         </div>
+
+        {/* Paginación */}
+        {totalPaginas > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[#123850]/25 pt-4">
+            <button
+              type="button"
+              disabled={paginaSegura <= 1}
+              onClick={() => {
+                playPop();
+                setPagina((p) => Math.max(1, p - 1));
+              }}
+              className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              ← Anterior
+            </button>
+
+            <span className="font-mono text-xs font-black text-[#123850]">
+              Página {paginaSegura} de {totalPaginas}
+            </span>
+
+            <button
+              type="button"
+              disabled={paginaSegura >= totalPaginas}
+              onClick={() => {
+                playPop();
+                setPagina((p) => Math.min(totalPaginas, p + 1));
+              }}
+              className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Siguiente →
+            </button>
+          </div>
+        )}
       </SketchCard>
     </div>
   );

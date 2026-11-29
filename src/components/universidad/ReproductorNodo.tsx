@@ -15,7 +15,10 @@ import {
   type ProgresoNodo,
   type ResultadoIntentoNodo,
 } from "@/lib/progreso/reglasMedallas";
-import { obtenerConsejoContextualMentor } from "@/lib/economia/mentores";
+import {
+  obtenerCompaneroFundamentalMateria,
+  obtenerConsejoContextualMentor,
+} from "@/lib/economia/mentores";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 
 interface ReproductorNodoProps {
@@ -61,10 +64,14 @@ export function ReproductorNodo({
   onIrPuenteMateria,
   onIrSiguienteNodo,
 }: ReproductorNodoProps) {
-  const guiaMentor = useMemo(
-    () => obtenerConsejoContextualMentor(nodo.mentorId ?? avatarId, nodo.materiaId, nodo.escalonPedagogico),
-    [nodo.mentorId, avatarId, nodo.materiaId, nodo.escalonPedagogico]
-  );
+  const guiaMentor = useMemo(() => {
+    const mentorEfectivoId =
+      nodo.esPracticaMentor && nodo.mentorId
+        ? nodo.mentorId
+        : obtenerCompaneroFundamentalMateria(nodo.materiaId).id;
+    return obtenerConsejoContextualMentor(mentorEfectivoId, nodo.materiaId, nodo.escalonPedagogico);
+  }, [nodo.esPracticaMentor, nodo.mentorId, nodo.materiaId, nodo.escalonPedagogico]);
+  const [mostrarFichaMentor, setMostrarFichaMentor] = useState(false);
   const dificilDisponible = nodoTieneModoDificilDisponible(
     progresoNodo,
     bloqueDificilDesbloqueado
@@ -292,22 +299,50 @@ export function ReproductorNodo({
 
         <h2 className="text-lg font-black text-[#123850] sm:text-xl">{nodo.etiquetaCompleta}</h2>
 
-        {/* Guía Contextual del Avatar Mentor Activo */}
-        <div className="flex items-center gap-3 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 shadow-[2px_2px_0px_#123850]">
-          <AvatarIlustrado avatar={guiaMentor.mentor.id} size={38} alt={guiaMentor.mentor.nombre} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[11px] font-black text-[#123850]">
-                {guiaMentor.mentor.nombre}
-              </span>
-              {nodo.esPracticaMentor && nodo.bonoExtraXP && (
-                <span className="rounded bg-[#D69A3F] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
-                  Práctica Especial +{Math.round(nodo.bonoExtraXP * 100)}% XP
-                </span>
-              )}
+        {/* Guía Contextual del Acompañante Fundamental de la Materia */}
+        <div className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 shadow-[2px_2px_0px_#123850]">
+          <div className="flex items-center gap-3">
+            <AvatarIlustrado avatar={guiaMentor.mentor.id} size={38} alt={guiaMentor.mentor.nombre} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[11px] font-black text-[#123850]">
+                    {guiaMentor.mentor.nombre}
+                  </span>
+                  {guiaMentor.mentor.numero > 0 && (
+                    <span className="font-mono text-[10px] font-bold text-[#123850]/70">
+                      ({guiaMentor.mentor.epoca})
+                    </span>
+                  )}
+                  {nodo.esPracticaMentor && nodo.bonoExtraXP && (
+                    <span className="rounded bg-[#D69A3F] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+                      Práctica Especial +{Math.round(nodo.bonoExtraXP * 100)}% XP
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    setMostrarFichaMentor((v) => !v);
+                  }}
+                  aria-expanded={mostrarFichaMentor}
+                  className="cursor-pointer rounded border border-[#123850]/40 bg-[#FEFEFA] px-2 py-0.5 font-mono text-[10px] font-black text-[#123850] hover:bg-[#D69A3F]/20"
+                >
+                  {mostrarFichaMentor ? "Ocultar ficha" : "Ficha"}
+                </button>
+              </div>
+              <p className="text-xs font-medium text-[#123850]/85">{guiaMentor.consejo}</p>
             </div>
-            <p className="text-xs font-medium text-[#123850]/85">{guiaMentor.consejo}</p>
           </div>
+          {mostrarFichaMentor && (
+            <div className="mt-2 border-t border-dashed border-[#123850]/30 pt-2 text-[11px] text-[#123850]">
+              <p>
+                <strong>#{guiaMentor.mentor.numero} · {guiaMentor.mentor.eraNombre}:</strong>{" "}
+                {guiaMentor.mentor.aportacion}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/10 px-3 py-2">

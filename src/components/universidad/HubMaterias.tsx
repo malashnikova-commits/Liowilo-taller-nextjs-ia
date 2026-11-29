@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AvatarIlustrado,
   EmblemaMateria,
   EscenaApartado,
   IconoDoodle,
@@ -16,6 +17,7 @@ import {
   type MateriaId,
   type NivelBloque,
 } from "@/lib/curriculum/types";
+import { obtenerCompaneroFundamentalMateria } from "@/lib/economia/mentores";
 import type { SubjectProgressResumen } from "@/lib/economia/motorEconomia";
 import {
   resumirMedallasBloque,
@@ -180,6 +182,18 @@ export function HubMaterias({
                 <p className="text-xs font-medium leading-relaxed text-[#123850]/70">
                   “{materia.lema}”
                 </p>
+
+                {(() => {
+                  const companero = obtenerCompaneroFundamentalMateria(materia.id);
+                  return (
+                    <div className="flex items-center gap-2 rounded-xl border border-[#123850]/30 bg-[#D69A3F]/10 px-2.5 py-1.5">
+                      <AvatarIlustrado avatar={companero.id} size={24} alt={companero.nombre} />
+                      <span className="truncate font-mono text-[11px] font-black text-[#123850]">
+                        Guía: {companero.nombre}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Salto directo a cualquiera de los 6 bloques en 1 clic */}
                 <div className="flex flex-wrap gap-1">

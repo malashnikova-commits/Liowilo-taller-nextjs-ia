@@ -1,161 +1,263 @@
-import { obtenerBloque } from "@/lib/curriculum/catalogo12Materias";
+import { obtenerBloque, obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
 import { construirDescriptorNodo, type DescriptorNodo } from "@/lib/curriculum/generadorNodos";
 import { CONFIG_TUTOR_VACIA, type ConfigCurricularTutor, type MateriaId } from "@/lib/curriculum/types";
+import { PERSONAJES_1_A_72, type TuplaPersonajeRaw } from "./datosPersonajes1a72";
+import { PERSONAJES_73_A_138 } from "./datosPersonajes73a138";
+
+export type EraId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface FichaReferenciaPersonaje {
+  numeroCatalogo: number;
+  periodoHistorico: string;
+  eraHistorica: string;
+  aportacionClave: string;
+  rolEnPlataforma: string;
+}
 
 export interface AvatarMentorConfig {
   id: string;
+  numero: number;
   nombre: string;
+  epoca: string;
+  eraId: EraId;
+  eraNombre: string;
   titulo: string;
+  aportacion: string;
   costoGarritas: number;
   materiaDominanteId: MateriaId;
   materiasAfines: MateriaId[];
+  esFundamentalMateria: boolean;
+  femenino?: boolean;
   bonoPracticaXP: number;
   fraseGuia: string;
   consejoPorEscalon: string[];
+  fichaReferencia: FichaReferenciaPersonaje;
 }
 
+export const ERAS_HISTORICAS: Record<Exclude<EraId, 0>, string> = {
+  1: "1. Antigüedad y Era Clásica",
+  2: "2. Edad Media, Mundo Islámico y Tradición Asiática",
+  3: "3. Renacimiento y Revolución Científica",
+  4: "4. Siglo XVIII: Ilustración y Mecánica Analítica",
+  5: "5. Siglo XIX: Rigor Matemático, Electromagnetismo y Termodinámica",
+  6: "6. Siglo XX y Contemporáneos",
+};
+
+export const COMPANERO_FUNDAMENTAL_POR_MATERIA: Partial<Record<MateriaId, string>> = {
+  aritmetica: "brahmagupta",
+  "dominio-espanol": "aristoteles",
+  "espanol-ingles": "emilie-du-chatelet",
+  "razonamiento-matematico": "fibonacci",
+  algebra: "al-juarismi",
+  geometria: "euclides",
+  trigonometria: "hiparco",
+  "logaritmos-funciones": "john-napier",
+  "probabilidad-estadistica": "gauss",
+  "derivadas-integrales": "leibniz",
+  "cinematica-dinamica": "newton",
+  termodinamica: "sadi-carnot",
+  electromagnetismo: "maxwell",
+  "sistemas-senales": "joseph-fourier",
+  "algoritmos-programacion": "alan-turing",
+};
+
+const IDS_FUNDAMENTALES = new Set(Object.values(COMPANERO_FUNDAMENTAL_POR_MATERIA));
+
+const CONSEJOS_POR_MATERIA: Partial<Record<MateriaId, string[]>> = {
+  aritmetica: [
+    "Lee las cantidades y sus signos antes de operar.",
+    "Simplifica razones y fracciones antes de multiplicar.",
+    "Comprueba el resultado haciendo la operación inversa.",
+  ],
+  "dominio-espanol": [
+    "Localiza el sujeto real y el verbo principal ignorando incisos.",
+    "Subraya conectores lógicos: causa, contraste o condición.",
+    "Verifica que la conclusión no extrapole datos fuera del texto.",
+  ],
+  "espanol-ingles": [
+    "Identifica el sustantivo núcleo al final del grupo nominal en inglés.",
+    "Evita falsos cognados técnicos como 'actual' (real) o 'current' (vigente).",
+    "Conserva las unidades y el sentido de desigualdad al traducir.",
+  ],
+  "razonamiento-matematico": [
+    "Calcula las diferencias entre términos consecutivos para hallar el patrón.",
+    "Distingue cuándo sumar opciones ('o') y cuándo multiplicar ('y').",
+    "Prueba casos pequeños (n = 1, 2, 3) antes de generalizar.",
+  ],
+  algebra: [
+    "Mantén equilibrada la igualdad aplicando la misma operación en ambos lados.",
+    "Agrupa términos semejantes y factoriza antes de despejar.",
+    "Sustituye tu solución en la ecuación original para comprobar.",
+  ],
+  geometria: [
+    "Dibuja la figura y marca ángulos rectos y lados conocidos.",
+    "Verifica si el problema pide perímetro, área o volumen y sus unidades.",
+    "Usa semejanza de triángulos o Pitágoras para hallar medidas ocultas.",
+  ],
+  trigonometria: [
+    "Convierte grados a radianes con π/180 cuando midas arcos o giros.",
+    "Ubica el cuadrante en el círculo unitario para no errar el signo.",
+    "Simplifica identidades usando sin²θ + cos²θ = 1.",
+  ],
+  "logaritmos-funciones": [
+    "Lee log_b(y) como: ¿a qué exponente elevo b para obtener y?",
+    "Revisa restricciones de dominio: argumento > 0 y divisor ≠ 0.",
+    "Recuerda que exponencial y logaritmo son funciones inversas.",
+  ],
+  "probabilidad-estadistica": [
+    "Cuenta primero el espacio muestral completo sin omitir casos.",
+    "Verifica que toda probabilidad quede acotada entre 0 y 1.",
+    "Distingue media, dispersión y eventos independientes.",
+  ],
+  "derivadas-integrales": [
+    "Identifica qué variable cambia y qué términos actúan como constante.",
+    "La derivada mide pendiente instantánea; la integral mide acumulación.",
+    "Simplifica Δx antes de evaluar el límite cuando tiende a cero.",
+  ],
+  "cinematica-dinamica": [
+    "Dibuja todas las fuerzas en un diagrama limpio antes de sumar.",
+    "Asegura unidades SI base: kg, m, s y Newtons (kg·m/s²).",
+    "Comprueba conservación de energía o momento en el sistema.",
+  ],
+  termodinamica: [
+    "Convierte temperaturas a escala absoluta Kelvin (K = °C + 273.15).",
+    "Cuida signos de Primera Ley: Q > 0 entra calor, W > 0 el gas se expande.",
+    "Verifica eficiencia térmica siempre menor al límite de Carnot.",
+  ],
+  electromagnetismo: [
+    "Convierte microcoulombs (μC) y milisegundos (ms) a unidades SI base.",
+    "Recuerda la ley del inverso cuadrado: al duplicar r, F cae a 1/4.",
+    "Aplica conservación de corriente en nodos y voltaje en mallas.",
+  ],
+  "sistemas-senales": [
+    "Conecta periodo y frecuencia con ω = 2πf = 2π/T.",
+    "Separa amplitud, frecuencia y fase al analizar ondas.",
+    "Aprovecha linealidad y superposición para descomponer señales.",
+  ],
+  "algoritmos-programacion": [
+    "Traza el primer y último paso del ciclo con índices desde cero.",
+    "En derivadas parciales ∂f/∂x, congela las demás variables como fijas.",
+    "Verifica casos borde (lista vacía, n = 0 o condición inicial).",
+  ],
+};
+
+function construirMentorDesdeTupla(tupla: TuplaPersonajeRaw): AvatarMentorConfig {
+  const [numero, id, nombre, epoca, eraId, materiaId, aportacion, femenino] = tupla;
+  const eraNombre = ERAS_HISTORICAS[eraId];
+  const esFundamentalMateria =
+    IDS_FUNDAMENTALES.has(id) && COMPANERO_FUNDAMENTAL_POR_MATERIA[materiaId] === id;
+  const costoGarritas = esFundamentalMateria ? 2 : eraId <= 2 ? 2 : eraId <= 4 ? 3 : 4;
+  const bonoPracticaXP = esFundamentalMateria
+    ? 0.45
+    : Number((0.25 + (eraId - 1) * 0.04).toFixed(2));
+  const materiaObj = obtenerMateria(materiaId);
+
+  return {
+    id,
+    numero,
+    nombre,
+    epoca,
+    eraId,
+    eraNombre,
+    titulo: esFundamentalMateria
+      ? `Acompañante Fundamental · ${materiaObj.nombre}`
+      : `${materiaObj.nombre} · ${epoca}`,
+    aportacion,
+    costoGarritas,
+    materiaDominanteId: materiaId,
+    materiasAfines: [materiaId],
+    esFundamentalMateria,
+    femenino,
+    bonoPracticaXP,
+    fraseGuia: aportacion,
+    consejoPorEscalon: CONSEJOS_POR_MATERIA[materiaId] ?? CONSEJOS_POR_MATERIA.aritmetica!,
+    fichaReferencia: {
+      numeroCatalogo: numero,
+      periodoHistorico: epoca,
+      eraHistorica: eraNombre,
+      aportacionClave: aportacion,
+      rolEnPlataforma: esFundamentalMateria
+        ? `Acompañante fundamental único asignado a ${materiaObj.nombre} (+${Math.round(
+            bonoPracticaXP * 100
+          )}% XP en práctica especial).`
+        : `Avatar histórico desbloqueable vinculado a ${materiaObj.nombre} (+${Math.round(
+            bonoPracticaXP * 100
+          )}% XP en práctica especial).`,
+    },
+  };
+}
+
+export const PUMA_INGENIERO_BASE: AvatarMentorConfig = {
+  id: "puma-ingeniero",
+  numero: 0,
+  nombre: "Puma Ingeniero",
+  epoca: "Mascota Universitaria",
+  eraId: 0,
+  eraNombre: "Mascota Base del Campus",
+  titulo: "Mascota Universitaria Base",
+  aportacion: "Acompaña tu arranque inicial en la plataforma con energía y orden paso a paso.",
+  costoGarritas: 0,
+  materiaDominanteId: "aritmetica",
+  materiasAfines: ["aritmetica", "razonamiento-matematico"],
+  esFundamentalMateria: false,
+  bonoPracticaXP: 0.25,
+  fraseGuia: "Cada gran obra empieza dominando las operaciones y el conteo limpio.",
+  consejoPorEscalon: CONSEJOS_POR_MATERIA.aritmetica!,
+  fichaReferencia: {
+    numeroCatalogo: 0,
+    periodoHistorico: "Presente Universitario",
+    eraHistorica: "Mascota Base del Campus",
+    aportacionClave: "Guía inicial gratuito para desbloquear tus primeras Garritas de Cristal.",
+    rolEnPlataforma: "Avatar inicial gratuito (+25% XP en práctica especial de Aritmética).",
+  },
+};
+
+export const CATALOGO_138_PERSONAJES: AvatarMentorConfig[] = [
+  ...PERSONAJES_1_A_72,
+  ...PERSONAJES_73_A_138,
+].map(construirMentorDesdeTupla);
+
 export const CATALOGO_MENTORES: AvatarMentorConfig[] = [
-  {
-    id: "puma-ingeniero",
-    nombre: "Puma Ingeniero",
-    titulo: "Mascota Universitaria Base",
-    costoGarritas: 0,
-    materiaDominanteId: "aritmetica",
-    materiasAfines: ["aritmetica", "razonamiento-matematico"],
-    bonoPracticaXP: 0.25,
-    fraseGuia: "Cada gran obra empieza dominando las operaciones y el conteo limpio.",
-    consejoPorEscalon: [
-      "Lee las cantidades y sus unidades antes de tocar la calculadora.",
-      "Verifica si las partes se suman ('o') o se multiplican ('y').",
-      "Comprueba tu resultado haciendo el camino inverso.",
-    ],
-  },
-  {
-    id: "euler",
-    nombre: "Leonhard Euler",
-    titulo: "Maestro de Cálculo y Funciones",
-    costoGarritas: 2,
-    materiaDominanteId: "derivadas-integrales",
-    materiasAfines: ["derivadas-integrales", "logaritmos-funciones"],
-    bonoPracticaXP: 0.35,
-    fraseGuia: "Lee la función como un organismo vivo: su derivada mide cómo respira en cada punto.",
-    consejoPorEscalon: [
-      "Aísla qué variable cambia y qué términos son constantes.",
-      "En logaritmos, pregúntate siempre a qué exponente debes elevar la base.",
-      "Revisa los signos y límites antes de simplificar Δx.",
-    ],
-  },
-  {
-    id: "noether",
-    nombre: "Emmy Noether",
-    titulo: "Arquitecta del Álgebra y Estructura",
-    costoGarritas: 2,
-    materiaDominanteId: "algebra",
-    materiasAfines: ["algebra", "dominio-espanol"],
-    bonoPracticaXP: 0.35,
-    fraseGuia: "Detrás de cada ecuación hay una simetría que mantiene equilibrada la balanza.",
-    consejoPorEscalon: [
-      "Lo que sumes o multipliques en un lado de la igualdad, aplícalo al otro.",
-      "Agrupa términos semejantes antes de factorizar.",
-      "Lee con precisión los conectores lógicos del enunciado.",
-    ],
-  },
-  {
-    id: "gauss",
-    nombre: "Carl Friedrich Gauss",
-    titulo: "Príncipe de la Estadística y Geometría",
-    costoGarritas: 3,
-    materiaDominanteId: "probabilidad-estadistica",
-    materiasAfines: ["probabilidad-estadistica", "geometria"],
-    bonoPracticaXP: 0.4,
-    fraseGuia: "Los números ordenados y las simetrías geométricas siempre revelan atajos elegantes.",
-    consejoPorEscalon: [
-      "Cuenta primero todo el espacio muestral posible sin omitir casos.",
-      "Dibuja el triángulo o figura y marca los ángulos rectos.",
-      "Comprueba que toda probabilidad quede entre 0 y 1.",
-    ],
-  },
-  {
-    id: "newton",
-    nombre: "Isaac Newton",
-    titulo: "Pionero de Física General y Trigonometría",
-    costoGarritas: 3,
-    materiaDominanteId: "cinematica-dinamica",
-    materiasAfines: ["cinematica-dinamica", "trigonometria"],
-    bonoPracticaXP: 0.4,
-    fraseGuia: "Sin descomponer las fuerzas y ángulos en ejes claros, el movimiento parece caos.",
-    consejoPorEscalon: [
-      "Dibuja todas las fuerzas en un diagrama limpio antes de sumar.",
-      "Convierte grados a radianes con π/180 cuando midas arcos o giros.",
-      "Verifica unidades SI: kg, m, s y Newtons (kg·m/s²).",
-    ],
-  },
-  {
-    id: "maxwell",
-    nombre: "James Clerk Maxwell",
-    titulo: "Unificador de Electromagnetismo y Ondas",
-    costoGarritas: 4,
-    materiaDominanteId: "electromagnetismo",
-    materiasAfines: ["electromagnetismo", "sistemas-senales"],
-    bonoPracticaXP: 0.45,
-    fraseGuia: "Campos eléctricos, magnéticos y ondas bailan al compás de las mismas ecuaciones.",
-    consejoPorEscalon: [
-      "Convierte microcoulombs (μC) y milisegundos (ms) a unidades SI base.",
-      "Recuerda: si la distancia r se duplica, la fuerza cae a la cuarta parte.",
-      "En ondas, conecta frecuencia angular ω = 2πf = 2π/T.",
-    ],
-  },
-  {
-    id: "feynman",
-    nombre: "Richard Feynman",
-    titulo: "Intérprete de Termodinámica y Documentación",
-    costoGarritas: 4,
-    materiaDominanteId: "termodinamica",
-    materiasAfines: ["termodinamica", "espanol-ingles"],
-    bonoPracticaXP: 0.45,
-    fraseGuia: "Si no puedes explicarlo con partículas chocando en una caja, aún no lo entiendes.",
-    consejoPorEscalon: [
-      "Pasa siempre las temperaturas a Kelvin (K = °C + 273.15).",
-      "Cuida los signos: Q > 0 entra calor; W > 0 el gas se expande.",
-      "En manuales en inglés, lee los sustantivos compuestos de derecha a izquierda.",
-    ],
-  },
-  {
-    id: "cauchy",
-    nombre: "Augustin-Louis Cauchy",
-    titulo: "Estratega de Análisis Avanzado y Algoritmos",
-    costoGarritas: 5,
-    materiaDominanteId: "algoritmos-programacion",
-    materiasAfines: ["algoritmos-programacion", "razonamiento-matematico"],
-    bonoPracticaXP: 0.5,
-    fraseGuia: "Un algoritmo o demostración rigurosa no deja ningún caso borde al azar.",
-    consejoPorEscalon: [
-      "Traza el primer y último paso del ciclo con índices desde cero.",
-      "En derivadas parciales ∂f/∂x, congela las demás variables como números fijos.",
-      "Comprueba el caso base antes de generalizar.",
-    ],
-  },
-  {
-    id: "einstein",
-    nombre: "Albert Einstein",
-    titulo: "Maestro de Física Teórica y Energía",
-    costoGarritas: 5,
-    materiaDominanteId: "cinematica-dinamica",
-    materiasAfines: ["cinematica-dinamica", "termodinamica", "electromagnetismo"],
-    bonoPracticaXP: 0.5,
-    fraseGuia: "La imaginación física guía la fórmula: visualiza el experimento mental primero.",
-    consejoPorEscalon: [
-      "Conserva la energía total: lo que cambia de forma no desaparece.",
-      "Verifica invariantes y simetrías antes de operar.",
-      "Revisa la coherencia dimensional de ambos lados de la igualdad.",
-    ],
-  },
+  PUMA_INGENIERO_BASE,
+  ...CATALOGO_138_PERSONAJES,
 ];
 
+const MAPA_MENTORES_POR_ID = new Map<string, AvatarMentorConfig>(
+  CATALOGO_MENTORES.map((m) => [m.id, m])
+);
+
+const ALIAS_MENTOR_LEGACY: Record<string, string> = {
+  noether: "al-juarismi",
+  feynman: "sadi-carnot",
+  einstein: "newton",
+  tutor: "puma-ingeniero",
+  cohete: "puma-ingeniero",
+  zorro: "puma-ingeniero",
+  flor: "puma-ingeniero",
+  oso: "puma-ingeniero",
+  robot: "puma-ingeniero",
+};
+
+export function esIdMentorRegistrado(id?: string): boolean {
+  if (!id) return false;
+  return MAPA_MENTORES_POR_ID.has(id);
+}
+
 export function obtenerMentor(mentorId?: string): AvatarMentorConfig {
-  if (!mentorId) return CATALOGO_MENTORES[0];
-  const encontrado = CATALOGO_MENTORES.find((m) => m.id === mentorId);
-  return encontrado ?? CATALOGO_MENTORES[0];
+  if (!mentorId) return PUMA_INGENIERO_BASE;
+  const directo = MAPA_MENTORES_POR_ID.get(mentorId);
+  if (directo) return directo;
+  const alias = ALIAS_MENTOR_LEGACY[mentorId];
+  if (alias && MAPA_MENTORES_POR_ID.has(alias)) {
+    return MAPA_MENTORES_POR_ID.get(alias)!;
+  }
+  return PUMA_INGENIERO_BASE;
+}
+
+export function obtenerCompaneroFundamentalMateria(materiaId: MateriaId): AvatarMentorConfig {
+  const materia = obtenerMateria(materiaId);
+  const mentorId = COMPANERO_FUNDAMENTAL_POR_MATERIA[materia.id] ?? "brahmagupta";
+  return obtenerMentor(mentorId);
 }
 
 export function obtenerConsejoContextualMentor(
@@ -168,12 +270,13 @@ export function obtenerConsejoContextualMentor(
   consejo: string;
 } {
   const mentor = obtenerMentor(mentorId);
+  const materiaCanon = obtenerMateria(materiaId).id;
   const esEspecialidadAfin =
-    mentor.materiaDominanteId === materiaId || mentor.materiasAfines.includes(materiaId);
+    mentor.materiaDominanteId === materiaCanon || mentor.materiasAfines.includes(materiaCanon);
   const idx = Math.max(0, (escalon - 1) % mentor.consejoPorEscalon.length);
   const consejoBase = mentor.consejoPorEscalon[idx] ?? mentor.fraseGuia;
   const consejo = esEspecialidadAfin
-    ? `[Especialidad de ${mentor.nombre}] ${consejoBase}`
+    ? `[Especialidad · ${mentor.nombre}] ${consejoBase}`
     : `${mentor.fraseGuia} Consejo: ${consejoBase}`;
 
   return { mentor, esEspecialidadAfin, consejo };

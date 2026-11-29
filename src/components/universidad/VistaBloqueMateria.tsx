@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
+  AvatarIlustrado,
   EmblemaMateria,
   IconoDoodle,
   InsigniaBloque,
 } from "@/components/sketch/IlustracionesDoodle";
+import { obtenerCompaneroFundamentalMateria } from "@/lib/economia/mentores";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import {
@@ -101,6 +103,8 @@ export function VistaBloqueMateria({
   const [indiceTemaActivo, setIndiceTemaActivo] = useState(0);
   const [offsetVentana, setOffsetVentana] = useState(0);
   const [modoBloque, setModoBloque] = useState<"normal" | "dificil">("normal");
+  const [fichaCompaneroAbierta, setFichaCompaneroAbierta] = useState(false);
+  const companeroMateria = obtenerCompaneroFundamentalMateria(materia.id);
   const [nodoAbierto, setNodoAbierto] = useState<DescriptorNodo | null>(() => {
     if (!abrirDirectoPrimerPendiente) return null;
     return obtenerSiguienteNodoPendiente({
@@ -227,6 +231,37 @@ export function VistaBloqueMateria({
                   {resumenBloque.totalNodos} nodos
                 </span>
               </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#123850]/35 bg-[#D69A3F]/15 px-2 py-0.5 font-mono text-[11px] font-black text-[#123850]">
+                  <AvatarIlustrado
+                    avatar={companeroMateria.id}
+                    size={20}
+                    alt={companeroMateria.nombre}
+                  />
+                  <span>
+                    Guía fundamental: {companeroMateria.nombre} ({companeroMateria.epoca})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    setFichaCompaneroAbierta((v) => !v);
+                  }}
+                  aria-expanded={fichaCompaneroAbierta}
+                  className="cursor-pointer rounded-lg border border-[#123850]/40 bg-[#FEFEFA] px-2 py-0.5 font-mono text-[10px] font-black text-[#123850] hover:bg-[#D69A3F]/20"
+                >
+                  {fichaCompaneroAbierta ? "Ocultar ficha" : "Ficha histórica"}
+                </button>
+              </div>
+              {fichaCompaneroAbierta && (
+                <div className="mt-2 rounded-xl border-2 border-dashed border-[#123850]/40 bg-[#FEFEFA] p-2.5 text-xs text-[#123850]">
+                  <p className="font-mono text-[11px] font-black">
+                    #{companeroMateria.numero} · {companeroMateria.eraNombre}
+                  </p>
+                  <p className="mt-0.5 font-medium">{companeroMateria.aportacion}</p>
+                </div>
+              )}
             </div>
           </div>
 

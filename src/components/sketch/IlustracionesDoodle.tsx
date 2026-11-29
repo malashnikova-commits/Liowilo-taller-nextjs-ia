@@ -1,6 +1,8 @@
 "use client";
 
 import type { MateriaId, NivelBloque } from "@/lib/curriculum/types";
+import { esIdMentorRegistrado, obtenerMentor } from "@/lib/economia/mentores";
+import { RetratoPersonajeSVG } from "./RetratosPersonajesSVG";
 
 export const OPCIONES_AVATAR_ILUSTRADO = [
   { id: "tutor", etiqueta: "Búho Tutor", src: "/ilustraciones/avatares/avatar-tutor.jpg" },
@@ -42,18 +44,6 @@ function resolverSrcAvatar(avatar?: string, usuarioSlug?: string): string {
   return OPCIONES_AVATAR_ILUSTRADO[0].src;
 }
 
-const MENTOR_IDS_SVG = new Set([
-  "puma-ingeniero",
-  "euler",
-  "noether",
-  "gauss",
-  "newton",
-  "maxwell",
-  "feynman",
-  "cauchy",
-  "einstein",
-]);
-
 export function RetratoMentorSVG({
   mentorId,
   size = 44,
@@ -61,96 +51,7 @@ export function RetratoMentorSVG({
   mentorId: string;
   size?: number;
 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <circle cx="24" cy="24" r="22" fill="#FEFEFA" />
-      <circle cx="24" cy="24" r="19" fill="#D69A3F" fillOpacity="0.16" />
-      {mentorId === "puma-ingeniero" && (
-        <>
-          <polygon points="13,18 16,10 21,15" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
-          <polygon points="35,18 32,10 27,15" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="24" cy="25" r="10" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <circle cx="20" cy="24" r="1.6" fill="#123850" />
-          <circle cx="28" cy="24" r="1.6" fill="#123850" />
-          <polygon points="22,27 26,27 24,29.5" fill="#D69A3F" stroke="#123850" strokeWidth="1.4" />
-          <path d="M16 14 H32 L30 18 H18 Z" fill="#D69A3F" stroke="#123850" strokeWidth="1.8" />
-        </>
-      )}
-      {mentorId === "euler" && (
-        <>
-          <circle cx="24" cy="25" r="10" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M14 22 C14 14, 34 14, 34 22" fill="#D69A3F" fillOpacity="0.45" stroke="#123850" strokeWidth="2" />
-          <circle cx="20" cy="25" r="1.5" fill="#123850" />
-          <path d="M27 25 H30" stroke="#123850" strokeWidth="2" strokeLinecap="round" />
-          <path d="M20 30 Q24 32 28 30" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "noether" && (
-        <>
-          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M14 25 C14 13, 34 13, 34 25" stroke="#123850" strokeWidth="2.4" fill="none" />
-          <circle cx="19" cy="25" r="2.8" stroke="#123850" strokeWidth="1.6" fill="#FEFEFA" />
-          <circle cx="29" cy="25" r="2.8" stroke="#123850" strokeWidth="1.6" fill="#FEFEFA" />
-          <line x1="22" y1="25" x2="26" y2="25" stroke="#123850" strokeWidth="1.6" />
-          <path d="M21 31 Q24 33 27 31" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "gauss" && (
-        <>
-          <circle cx="24" cy="26" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M14 21 C16 14, 32 14, 34 21 L32 13 H16 Z" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="20.5" cy="25" r="1.5" fill="#123850" />
-          <circle cx="27.5" cy="25" r="1.5" fill="#123850" />
-          <path d="M21 30 H27" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "newton" && (
-        <>
-          <path d="M13 28 C11 18, 17 12, 24 12 C31 12, 37 18, 35 28" stroke="#123850" strokeWidth="2.4" fill="#D69A3F" fillOpacity="0.25" />
-          <circle cx="24" cy="25" r="8.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <circle cx="21" cy="24" r="1.4" fill="#123850" />
-          <circle cx="27" cy="24" r="1.4" fill="#123850" />
-          <circle cx="35" cy="14" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="1.6" />
-        </>
-      )}
-      {mentorId === "maxwell" && (
-        <>
-          <circle cx="24" cy="24" r="9" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M16 27 C16 36, 32 36, 32 27" fill="#D69A3F" fillOpacity="0.45" stroke="#123850" strokeWidth="2" />
-          <circle cx="21" cy="22" r="1.5" fill="#123850" />
-          <circle cx="27" cy="22" r="1.5" fill="#123850" />
-          <path d="M12 16 Q16 12 20 16 M28 16 Q32 12 36 16" stroke="#D69A3F" strokeWidth="2" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "feynman" && (
-        <>
-          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M15 20 Q20 13 25 17 Q30 13 33 20" stroke="#123850" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-          <circle cx="20.5" cy="24" r="1.5" fill="#123850" />
-          <circle cx="27.5" cy="24" r="1.5" fill="#123850" />
-          <path d="M19 29 Q24 33 29 29" stroke="#D69A3F" strokeWidth="2.4" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "cauchy" && (
-        <>
-          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <path d="M15 22 L19 15 L24 18 L29 15 L33 22" stroke="#123850" strokeWidth="2" fill="#D69A3F" fillOpacity="0.3" strokeLinejoin="round" />
-          <circle cx="20.5" cy="25" r="1.5" fill="#123850" />
-          <circle cx="27.5" cy="25" r="1.5" fill="#123850" />
-          <path d="M21 30 Q24 31.5 27 30" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
-        </>
-      )}
-      {mentorId === "einstein" && (
-        <>
-          <path d="M11 22 C10 13, 18 10, 24 12 C30 10, 38 13, 37 22" stroke="#123850" strokeWidth="2.4" fill="#FEFEFA" strokeLinecap="round" />
-          <circle cx="24" cy="25" r="9" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
-          <circle cx="20.5" cy="23.5" r="1.5" fill="#123850" />
-          <circle cx="27.5" cy="23.5" r="1.5" fill="#123850" />
-          <path d="M18 28 Q24 26 30 28" stroke="#D69A3F" strokeWidth="3" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  );
+  return <RetratoPersonajeSVG mentor={obtenerMentor(mentorId)} size={size} />;
 }
 
 export function AvatarIlustrado({
@@ -166,7 +67,7 @@ export function AvatarIlustrado({
   alt?: string;
   className?: string;
 }) {
-  if (avatar && MENTOR_IDS_SVG.has(avatar)) {
+  if (avatar && esIdMentorRegistrado(avatar)) {
     return (
       <span
         role="img"
