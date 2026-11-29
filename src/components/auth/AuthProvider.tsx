@@ -19,11 +19,24 @@ import {
 
 export type EstadoGuardado = "inactivo" | "guardando" | "guardado" | "error";
 
+export interface HudGamificacionSnapshot {
+  level: number;
+  currentXP: number;
+  xpToNextLevel: number;
+  pumaPesos: number;
+  garritasCristal: number;
+  rachaDias: number;
+  activeAvatarId: string;
+  multiplicadorActivo: number;
+}
+
 interface AuthContextValue {
   usuario: UsuarioSesion | null;
   hidratado: boolean;
   estadoGuardado: EstadoGuardado;
   setEstadoGuardado: (estado: EstadoGuardado) => void;
+  hudGamificacion: HudGamificacionSnapshot | null;
+  setHudGamificacion: (hud: HudGamificacionSnapshot | null) => void;
   iniciarSesion: (identificador: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   registrar: (params: {
     identificador: string;
@@ -42,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
   const [hidratado, setHidratado] = useState<boolean>(false);
   const [estadoGuardado, setEstadoGuardado] = useState<EstadoGuardado>("inactivo");
+  const [hudGamificacion, setHudGamificacion] = useState<HudGamificacionSnapshot | null>(null);
 
   useEffect(() => {
     setUsuario(leerSesionActivaLocal());
@@ -80,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cerrarSesionUsuario();
     setUsuario(null);
     setEstadoGuardado("inactivo");
+    setHudGamificacion(null);
   }, []);
 
   return (
@@ -89,6 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hidratado,
         estadoGuardado,
         setEstadoGuardado,
+        hudGamificacion,
+        setHudGamificacion,
         iniciarSesion,
         registrar,
         cerrarSesion,

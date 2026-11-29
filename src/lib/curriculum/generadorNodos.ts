@@ -49,6 +49,9 @@ export interface DescriptorNodo {
   nodeSchema: NodeSchema;
   escalonPedagogico: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   etiquetaEscalon: string;
+  esPracticaMentor?: boolean;
+  mentorId?: string;
+  bonoExtraXP?: number;
 }
 
 export interface RangoMetodoTema {

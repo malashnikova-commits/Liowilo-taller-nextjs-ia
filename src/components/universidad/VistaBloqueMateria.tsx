@@ -9,7 +9,7 @@ import {
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import {
-  CATALOGO_12_MATERIAS,
+  CATALOGO_15_MATERIAS,
   obtenerBloque,
   obtenerMateria,
   resolverTemasEfectivosBloque,
@@ -48,6 +48,7 @@ interface VistaBloqueMateriaProps {
   abrirDirectoPrimerPendiente?: boolean;
   esTutor: boolean;
   avatarId?: string;
+  pistasGratis?: number;
   mapaNodos: MapaProgresoNodos;
   dinamicas: EstadoDinamicasUsuario;
   configTutor: ConfigCurricularTutor;
@@ -55,11 +56,14 @@ interface VistaBloqueMateriaProps {
   onVolverHub: () => void;
   onCambiarBloque: (nivel: NivelBloque) => void;
   onCambiarMateria: (materiaId: MateriaId) => void;
+  onUsarValePista?: () => void;
+  onAciertoInmediato?: () => void;
   onCompletarIntento: (
     resultado: ResultadoIntentoNodo,
     nodo: DescriptorNodo,
     conceptosFallados?: ConceptoDebil[],
-    conceptosDominados?: string[]
+    conceptosDominados?: string[],
+    duracionSegundos?: number
   ) => void;
   onReclamarCofre: (claveTema: string) => void;
   onTogglePracticaInfinita: () => void;
@@ -72,7 +76,8 @@ export function VistaBloqueMateria({
   nivelBloque,
   abrirDirectoPrimerPendiente = false,
   esTutor,
-  avatarId = "cohete",
+  avatarId = "puma-ingeniero",
+  pistasGratis = 0,
   mapaNodos,
   dinamicas,
   configTutor,
@@ -80,6 +85,8 @@ export function VistaBloqueMateria({
   onVolverHub,
   onCambiarBloque,
   onCambiarMateria,
+  onUsarValePista,
+  onAciertoInmediato,
   onCompletarIntento,
   onReclamarCofre,
   onTogglePracticaInfinita,
@@ -185,10 +192,10 @@ export function VistaBloqueMateria({
           }}
           className="shrink-0 cursor-pointer rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[2px_2px_0px_#123850]"
         >
-          ← 18 Materias
+          ← 15 Materias
         </button>
 
-        {CATALOGO_12_MATERIAS.map((m) => (
+        {CATALOGO_15_MATERIAS.map((m) => (
           <button
             key={m.id}
             type="button"
@@ -384,6 +391,9 @@ export function VistaBloqueMateria({
           modoPracticaInfinita={dinamicas.modoPracticaInfinita}
           weakConcepts={dinamicas.weakConcepts ?? []}
           avatarId={avatarId}
+          pistasGratis={pistasGratis}
+          onUsarValePista={onUsarValePista}
+          onAciertoInmediato={onAciertoInmediato}
           onCerrar={() => setNodoAbierto(null)}
           onCompletarIntento={onCompletarIntento}
           onIrPuenteMateria={(dest) => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { DialCirculoUnitario } from "@/components/evaluacion/DialCirculoUnitario";
-import { DoodleDivider } from "@/components/sketch/DoodleDivider";
+import { MuroInteractivo } from "@/components/MuroInteractivo";
 import { FondoTematico } from "@/components/sketch/FondoTematico";
 import {
   AvatarIlustrado,
@@ -14,8 +14,10 @@ import {
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import { HubMaterias } from "@/components/universidad/HubMaterias";
+import { PanelLogrosMisiones } from "@/components/universidad/PanelLogrosMisiones";
+import { PanelMentoresTienda } from "@/components/universidad/PanelMentoresTienda";
+import { ReproductorNodo } from "@/components/universidad/ReproductorNodo";
 import { VistaBloqueMateria } from "@/components/universidad/VistaBloqueMateria";
-import { TarjetaAlumno } from "@/components/TarjetaAlumno";
 import type { Alumno } from "@/lib/alumno-tipos";
 import {
   asegurarProgresoUniversitario,
@@ -23,6 +25,7 @@ import {
   type EntregaAlumno,
   type ProgresoUsuario,
 } from "@/lib/auth";
+import { obtenerBloque } from "@/lib/curriculum/catalogo12Materias";
 import type { DescriptorNodo } from "@/lib/curriculum/generadorNodos";
 import {
   CONFIG_TUTOR_VACIA,
@@ -31,6 +34,25 @@ import {
   type NivelBloque,
 } from "@/lib/curriculum/types";
 import {
+  evaluarYActualizarLogros,
+  obtenerClaveSemanaISO,
+  reclamarLogro,
+} from "@/lib/economia/logrosMisiones";
+import {
+  construirPracticaEspecialMentor,
+  obtenerMentor,
+} from "@/lib/economia/mentores";
+import {
+  aplicarProgresionNivel,
+  calcularPumaPesosNodo,
+  calcularSubjectsProgress,
+  consumirMultiplicadorXP,
+  crearEstadisticasDesdeCero,
+  ejecutarCompraTienda,
+  limpiarBoostersExpirados,
+  type ItemTiendaId,
+} from "@/lib/economia/motorEconomia";
+import {
   aplicarResultadoEnDinamicas,
   type ConceptoDebil,
   crearDinamicasDesdeCero,
@@ -38,7 +60,10 @@ import {
   registrarActividadDiaria,
   type TareaSecundariaPersonalizada,
 } from "@/lib/progreso/dinamicas";
-import type { ResultadoIntentoNodo } from "@/lib/progreso/reglasMedallas";
+import {
+  resumirMedallasBloque,
+  type ResultadoIntentoNodo,
+} from "@/lib/progreso/reglasMedallas";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 import {
   cargarConfigCurricularLocal,
@@ -47,6 +72,7 @@ import {
   guardarAdjuntoIDB,
   guardarConfigCurricularLocal,
   guardarEntregaLocal,
+  guardarProgresoLocal,
   guardarRespaldoEnCarpetaDispositivo,
   guardarTrabajoLocal,
   importarRespaldoJSON,
@@ -61,13 +87,15 @@ import {
 } from "@/lib/storage/powershellBridge";
 import { useAutoSave } from "@/lib/storage/useAutoSave";
 
-type TabPlataforma = "campus" | "aula" | "muro";
+type TabPlataforma = "campus" | "mentores" | "logros" | "aula" | "muro";
 
 export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
-  const { usuario, setEstadoGuardado } = useAuth();
+  const { usuario, setEstadoGuardado, setHudGamificacion } = useAuth();
 
   const [tab, setTab] = useState<TabPlataforma>("campus");
   const [progreso, setProgreso] = useState<ProgresoUsuario | null>(null);
+  const [practicaMentorActiva, setPracticaMentorActiva] = useState<DescriptorNodo | null>(null);
+  const [toastCelebracion, setToastCelebracion] = useState<string | null>(null);
   const [trabajos, setTrabajos] = useState<TrabajoPublicado[]>([]);
   const [entregasGlobales, setEntregasGlobales] = useState<EntregaAlumno[]>([]);
 
@@ -105,9 +133,6 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   const [notaDial, setNotaDial] = useState<number>(80);
   const [retroInput, setRetroInput] = useState<string>("");
 
-  // Buscador del Muro
-  const [busquedaMuro, setBusquedaMuro] = useState("");
-
   const importRef = useRef<HTMLInputElement | null>(null);
 
   // Detección automática de entorno local vs enlace público
@@ -135,8 +160,19 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
 
       const base = asegurarProgresoUniversitario(prog ?? crearProgresoDesdeCero(usuario.userId));
       const hoy = new Date().toISOString().slice(0, 10);
+      const cfgActual = cargarConfigCurricularLocal().configTutor;
+      const subjectsProgress = calcularSubjectsProgress(base.nodosUniversitarios ?? {}, cfgActual);
+      const achievements = evaluarYActualizarLogros({
+        actuales: base.achievements ?? [],
+        level: base.level ?? 1,
+        stats: base.estadisticasGamificacion ?? crearEstadisticasDesdeCero(hoy),
+        subjectsProgress,
+        hoyISO: hoy,
+      });
       setProgreso({
         ...base,
+        subjectsProgress,
+        achievements,
         dinamicas: registrarActividadDiaria(base.dinamicas ?? crearDinamicasDesdeCero(), hoy),
       });
       setTrabajos(trabs);
@@ -158,13 +194,31 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     onEstadoCambio: setEstadoGuardado,
   });
 
-  const alumnosFiltrados = useMemo(() => {
-    const q = busquedaMuro.trim().toLowerCase();
-    if (!q) return alumnos;
-    return alumnos.filter(
-      (a) => a.nombre.toLowerCase().includes(q) || a.usuario.toLowerCase().includes(q)
-    );
-  }, [alumnos, busquedaMuro]);
+  useEffect(() => {
+    if (!progreso) {
+      setHudGamificacion(null);
+      return;
+    }
+    const norm = asegurarProgresoUniversitario(progreso);
+    const ahoraMs = Date.now();
+    const vigentes = limpiarBoostersExpirados(norm.activeBoosters ?? [], ahoraMs);
+    const mult = vigentes.reduce((max, b) => Math.max(max, b.multiplicador), 1);
+    setHudGamificacion({
+      level: norm.level ?? 1,
+      currentXP: norm.currentXP ?? 0,
+      xpToNextLevel: norm.xpToNextLevel ?? 110,
+      pumaPesos: norm.pumaPesos ?? 0,
+      garritasCristal: norm.garritasCristal ?? 0,
+      rachaDias: norm.dinamicas?.rachaDias ?? 0,
+      activeAvatarId: norm.activeAvatarId ?? "puma-ingeniero",
+      multiplicadorActivo: mult,
+    });
+    void guardarProgresoLocal(norm);
+  }, [progreso, setHudGamificacion]);
+
+  useEffect(() => {
+    return () => setHudGamificacion(null);
+  }, [setHudGamificacion]);
 
   if (!usuario || !progreso) {
     return null;
@@ -343,15 +397,65 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     });
   };
 
+  const manejarAciertoInmediato = () => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      const progNivel = aplicarProgresionNivel({
+        level: actual.level ?? 1,
+        currentXP: actual.currentXP ?? 0,
+        deltaXP: 2,
+        garritasCristal: actual.garritasCristal ?? 0,
+      });
+      if (progNivel.nivelesSubidos > 0) {
+        setToastCelebracion(
+          `¡Subiste al Nivel ${progNivel.level}! +${progNivel.garritasGanadasPorNivel} Garrita de Cristal`
+        );
+      }
+      return {
+        ...actual,
+        xp: actual.xp + 2,
+        level: progNivel.level,
+        currentXP: progNivel.currentXP,
+        xpToNextLevel: progNivel.xpToNextLevel,
+        pumaPesos: (actual.pumaPesos ?? 0) + 3,
+        garritasCristal: progNivel.nuevoSaldoGarritas,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const manejarUsarValePista = () => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      const stats = actual.estadisticasGamificacion ?? crearEstadisticasDesdeCero();
+      if ((stats.pistasGratis ?? 0) <= 0) return actual;
+      return {
+        ...actual,
+        estadisticasGamificacion: {
+          ...stats,
+          pistasGratis: stats.pistasGratis - 1,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
   const manejarResultadoNodo = (
     resultado: ResultadoIntentoNodo,
     nodo: DescriptorNodo,
     conceptosFallados: ConceptoDebil[] = [],
-    conceptosDominados: string[] = []
+    conceptosDominados: string[] = [],
+    duracionSegundos = 999
   ) => {
     setProgreso((prev) => {
       if (!prev) return prev;
       const actual = asegurarProgresoUniversitario(prev);
+      const ahoraMs = Date.now();
+      const hoyISO = new Date(ahoraMs).toISOString().slice(0, 10);
+      const semanaISO = obtenerClaveSemanaISO(hoyISO);
+
       const mapaNuevo = {
         ...(actual.nodosUniversitarios ?? {}),
         [nodo.id]: resultado.nuevoRegistro,
@@ -363,6 +467,86 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         conceptosFallados,
         conceptosDominados
       );
+
+      const { multiplicadorTotal, boostersActualizados } = consumirMultiplicadorXP(
+        actual.activeBoosters ?? [],
+        ahoraMs,
+        nodo.bonoExtraXP ?? 0
+      );
+      const xpEfectivo = Math.round(resultado.xpGanado * multiplicadorTotal);
+      const nuevaRachaHoy =
+        (actual.estadisticasGamificacion?.fechaActividadDiariaISO ?? "") !== hoyISO &&
+        resultado.aprobado;
+      const pumaGanados = calcularPumaPesosNodo({
+        aprobado: resultado.aprobado,
+        medallasGanadas: resultado.medallasGanadas,
+        modo: resultado.modo,
+        esCofreCierreTema: nodo.esCofreCierreTema,
+        nuevaRachaHoy,
+      });
+
+      const statsPrev = actual.estadisticasGamificacion ?? crearEstadisticasDesdeCero(hoyISO);
+      const mismoDia = statsPrev.fechaActividadDiariaISO === hoyISO;
+      const mismaSemana = statsPrev.semanaActividadISO === semanaISO;
+      const bloquesPerfectos = { ...(statsPrev.bloquesPerfectosPremiados ?? {}) };
+
+      let garritasPorBloque = 0;
+      const bloqueObj = obtenerBloque(nodo.materiaId, nodo.bloqueId);
+      const resumenBloque = resumirMedallasBloque(nodo.materiaId, bloqueObj, mapaNuevo, configTutor);
+      const claveBloquePerf = `${nodo.materiaId}::${nodo.bloqueId}`;
+      if (
+        resumenBloque.totalNodos > 0 &&
+        resumenBloque.medallasObtenidas >= resumenBloque.maxMedallas &&
+        !bloquesPerfectos[claveBloquePerf]
+      ) {
+        bloquesPerfectos[claveBloquePerf] = true;
+        garritasPorBloque = 1;
+      }
+
+      const statsNuevas = {
+        ...statsPrev,
+        nodosSinErroresTotal:
+          statsPrev.nodosSinErroresTotal +
+          (resultado.aprobado && resultado.precisionPct === 100 ? 1 : 0),
+        nodosVelocistaTotal:
+          statsPrev.nodosVelocistaTotal +
+          (resultado.aprobado && resultado.precisionPct === 100 && duracionSegundos < 60 ? 1 : 0),
+        xpGanadoHoy: (mismoDia ? statsPrev.xpGanadoHoy : 0) + xpEfectivo,
+        nodosCompletadosHoy: (mismoDia ? statsPrev.nodosCompletadosHoy : 0) + (resultado.aprobado ? 1 : 0),
+        fechaActividadDiariaISO: hoyISO,
+        practicasMentorSemana:
+          (mismaSemana ? statsPrev.practicasMentorSemana : 0) +
+          (resultado.aprobado && nodo.esPracticaMentor ? 1 : 0),
+        semanaActividadISO: semanaISO,
+        conversionesGarritaHoy: mismoDia ? statsPrev.conversionesGarritaHoy : 0,
+        bloquesPerfectosPremiados: bloquesPerfectos,
+      };
+
+      const progNivel = aplicarProgresionNivel({
+        level: actual.level ?? 1,
+        currentXP: actual.currentXP ?? 0,
+        deltaXP: xpEfectivo,
+        garritasCristal: (actual.garritasCristal ?? 0) + garritasPorBloque,
+      });
+
+      const subjectsProgress = calcularSubjectsProgress(mapaNuevo, configTutor);
+      const achievements = evaluarYActualizarLogros({
+        actuales: actual.achievements ?? [],
+        level: progNivel.level,
+        stats: statsNuevas,
+        subjectsProgress,
+        hoyISO,
+      });
+
+      if (progNivel.nivelesSubidos > 0 || garritasPorBloque > 0) {
+        const totalGarritas = progNivel.garritasGanadasPorNivel + garritasPorBloque;
+        setToastCelebracion(
+          progNivel.nivelesSubidos > 0
+            ? `¡Nivel ${progNivel.level} alcanzado! +${totalGarritas} Garrita(s) de Cristal`
+            : `¡Bloque perfecto 3/3! +1 Garrita de Cristal`
+        );
+      }
+
       const completadosLista =
         resultado.aprobado && !actual.nodosCompletados.includes(nodo.id)
           ? [...actual.nodosCompletados, nodo.id]
@@ -370,7 +554,16 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
 
       return {
         ...actual,
-        xp: actual.xp + resultado.xpGanado,
+        xp: actual.xp + xpEfectivo,
+        level: progNivel.level,
+        currentXP: progNivel.currentXP,
+        xpToNextLevel: progNivel.xpToNextLevel,
+        pumaPesos: (actual.pumaPesos ?? 0) + pumaGanados,
+        garritasCristal: progNivel.nuevoSaldoGarritas,
+        activeBoosters: boostersActualizados,
+        subjectsProgress,
+        achievements,
+        estadisticasGamificacion: statsNuevas,
         nodosCompletados: completadosLista,
         nodosUniversitarios: mapaNuevo,
         dinamicas: nuevasDinamicas,
@@ -379,9 +572,95 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
           ...(actual.ultimoBloquePorMateria ?? {}),
           [nodo.materiaId]: nodo.nivelBloque as NivelBloque,
         },
+        updatedAt: new Date(ahoraMs).toISOString(),
+      };
+    });
+  };
+
+  const manejarCompraTienda = (itemId: ItemTiendaId): { ok: boolean; mensaje: string } => {
+    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
+    const actual = asegurarProgresoUniversitario(progreso);
+    const din = actual.dinamicas ?? crearDinamicasDesdeCero();
+    const res = ejecutarCompraTienda({
+      itemId,
+      pumaPesos: actual.pumaPesos ?? 0,
+      garritasCristal: actual.garritasCristal ?? 0,
+      vidas: din.vidas,
+      rachaDias: din.rachaDias,
+      activeBoosters: actual.activeBoosters ?? [],
+      stats: actual.estadisticasGamificacion ?? crearEstadisticasDesdeCero(),
+      ahoraMs: Date.now(),
+    });
+    if (res.ok) {
+      setProgreso({
+        ...actual,
+        pumaPesos: res.pumaPesos,
+        garritasCristal: res.garritasCristal,
+        activeBoosters: res.activeBoosters,
+        estadisticasGamificacion: res.stats,
+        dinamicas: { ...din, vidas: res.vidas, rachaDias: res.rachaDias },
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return { ok: res.ok, mensaje: res.mensaje };
+  };
+
+  const manejarDesbloquearMentor = (mentorId: string): { ok: boolean; mensaje: string } => {
+    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
+    const actual = asegurarProgresoUniversitario(progreso);
+    const mentor = obtenerMentor(mentorId);
+    const unlocked = actual.unlockedAvatars ?? ["puma-ingeniero"];
+    if (unlocked.includes(mentor.id)) {
+      return { ok: true, mensaje: `${mentor.nombre} ya está desbloqueado.` };
+    }
+    if ((actual.garritasCristal ?? 0) < mentor.costoGarritas) {
+      return {
+        ok: false,
+        mensaje: `Necesitas ${mentor.costoGarritas} Garritas de Cristal para desbloquear a ${mentor.nombre}.`,
+      };
+    }
+    setProgreso({
+      ...actual,
+      garritasCristal: (actual.garritasCristal ?? 0) - mentor.costoGarritas,
+      unlockedAvatars: [...unlocked, mentor.id],
+      activeAvatarId: mentor.id,
+      updatedAt: new Date().toISOString(),
+    });
+    return { ok: true, mensaje: `¡Desbloqueaste y equipaste a ${mentor.nombre}!` };
+  };
+
+  const manejarEquiparMentor = (mentorId: string) => {
+    setProgreso((prev) => {
+      if (!prev) return prev;
+      const actual = asegurarProgresoUniversitario(prev);
+      return {
+        ...actual,
+        activeAvatarId: mentorId,
         updatedAt: new Date().toISOString(),
       };
     });
+  };
+
+  const manejarReclamarLogro = (achievementId: string): { ok: boolean; mensaje: string } => {
+    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
+    const actual = asegurarProgresoUniversitario(progreso);
+    const res = reclamarLogro({
+      achievementId,
+      achievements: actual.achievements ?? [],
+      pumaPesos: actual.pumaPesos ?? 0,
+      garritasCristal: actual.garritasCristal ?? 0,
+    });
+    if (res.ok) {
+      setProgreso({
+        ...actual,
+        achievements: res.achievements,
+        pumaPesos: res.pumaPesos,
+        garritasCristal: res.garritasCristal,
+        updatedAt: new Date().toISOString(),
+      });
+      setToastCelebracion(res.mensaje);
+    }
+    return { ok: res.ok, mensaje: res.mensaje };
   };
 
   const manejarReclamarCofre = (claveTema: string) => {
@@ -418,10 +697,33 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
 
   const apartadoFondo =
     tab === "campus" ? (materiaSeleccionada ? "materia" : "campus") : tab;
+  const logrosParaReclamar = (progreso.achievements ?? []).filter(
+    (a) => a.completed && !a.claimed
+  ).length;
+  const subjectsProgressActual = useMemo(
+    () => calcularSubjectsProgress(nodosUni, configTutor),
+    [nodosUni, configTutor]
+  );
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-6 px-4 py-8 sm:py-10">
       <FondoTematico apartado={apartadoFondo} materiaId={materiaSeleccionada} />
+
+      {toastCelebracion && (
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-3 font-mono text-xs font-black text-[#123850] shadow-[4px_4px_0px_#123850]">
+          <span className="inline-flex items-center gap-2">
+            <IconoDoodle nombre="garrita-cristal" size={16} />
+            <span>{toastCelebracion}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setToastCelebracion(null)}
+            className="cursor-pointer rounded-lg border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-0.5 text-[11px] font-black text-[#123850]"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
 
       {/* Cabecera única limpia con métricas del usuario */}
       <SketchCard variant="principal" className="relative z-10 p-5 sm:p-6">
@@ -582,7 +884,16 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       <nav aria-label="Secciones de la plataforma" className="relative z-10 flex flex-wrap gap-2.5">
         {(
           [
-            { id: "campus", label: "Campus (18 Materias)", icono: "campus" },
+            { id: "campus", label: "Campus (15 Materias)", icono: "campus" },
+            { id: "mentores", label: "Mentores y Tienda", icono: "tienda" },
+            {
+              id: "logros",
+              label:
+                logrosParaReclamar > 0
+                  ? `Logros (${logrosParaReclamar})`
+                  : "Logros y Misiones",
+              icono: "trofeo",
+            },
             { id: "aula", label: "Aula y Trabajos", icono: "aula" },
             { id: "muro", label: "Muro del Taller", icono: "muro" },
           ] as const
@@ -592,6 +903,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
             type="button"
             onClick={() => {
               playPop();
+              setPracticaMentorActiva(null);
               setTab(item.id);
             }}
             aria-pressed={tab === item.id}
@@ -604,6 +916,61 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
           </button>
         ))}
       </nav>
+
+      {practicaMentorActiva && (
+        <div className="relative z-10">
+          <ReproductorNodo
+            nodo={practicaMentorActiva}
+            progresoNodo={nodosUni[practicaMentorActiva.id]}
+            bloqueDificilDesbloqueado={false}
+            modoInicial="normal"
+            configTutor={configTutor}
+            vidasRestantes={dinamicasUni.vidas}
+            modoPracticaInfinita={dinamicasUni.modoPracticaInfinita}
+            weakConcepts={dinamicasUni.weakConcepts ?? []}
+            avatarId={practicaMentorActiva.mentorId ?? progreso.activeAvatarId ?? "puma-ingeniero"}
+            pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
+            onUsarValePista={manejarUsarValePista}
+            onAciertoInmediato={manejarAciertoInmediato}
+            onCerrar={() => setPracticaMentorActiva(null)}
+            onCompletarIntento={manejarResultadoNodo}
+            onIrPuenteMateria={(dest) => {
+              setPracticaMentorActiva(null);
+              setTab("campus");
+              setMateriaSeleccionada(dest);
+            }}
+            onIrSiguienteNodo={() => setPracticaMentorActiva(null)}
+          />
+        </div>
+      )}
+
+      {tab === "mentores" && !practicaMentorActiva && (
+        <div className="relative z-10">
+          <PanelMentoresTienda
+            pumaPesos={progreso.pumaPesos ?? 0}
+            garritasCristal={progreso.garritasCristal ?? 0}
+            unlockedAvatars={progreso.unlockedAvatars ?? ["puma-ingeniero"]}
+            activeAvatarId={progreso.activeAvatarId ?? "puma-ingeniero"}
+            activeBoosters={progreso.activeBoosters ?? []}
+            pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
+            onComprarItem={manejarCompraTienda}
+            onDesbloquearMentor={manejarDesbloquearMentor}
+            onEquiparMentor={manejarEquiparMentor}
+            onIniciarPracticaMentor={(mentorId) => {
+              setPracticaMentorActiva(construirPracticaEspecialMentor(mentorId, configTutor));
+            }}
+          />
+        </div>
+      )}
+
+      {tab === "logros" && !practicaMentorActiva && (
+        <div className="relative z-10">
+          <PanelLogrosMisiones
+            achievements={progreso.achievements ?? []}
+            onReclamarLogro={manejarReclamarLogro}
+          />
+        </div>
+      )}
 
       {/* FOCO 1: AULA Y TRABAJOS */}
       {tab === "aula" && (
@@ -874,8 +1241,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         </div>
       )}
 
-      {/* FOCO 2: CAMPUS UNIVERSITARIO (18 MATERIAS × 6 BLOQUES) */}
-      {tab === "campus" && (
+      {/* FOCO 2: CAMPUS UNIVERSITARIO (15 MATERIAS × 6 BLOQUES) */}
+      {tab === "campus" && !practicaMentorActiva && (
         <div className="relative z-10">
           {materiaSeleccionada ? (
             <VistaBloqueMateria
@@ -883,7 +1250,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               nivelBloque={bloqueSeleccionado}
               abrirDirectoPrimerPendiente={abrirDirectoPendiente}
               esTutor={esTutor}
-              avatarId={usuario.avatar}
+              avatarId={progreso.activeAvatarId ?? usuario.avatar}
+              pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
               mapaNodos={nodosUni}
               dinamicas={dinamicasUni}
               configTutor={configTutor}
@@ -912,6 +1280,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                 setAbrirDirectoPendiente(false);
                 setBloqueSeleccionado(progreso.ultimoBloquePorMateria?.[nuevaMateria] ?? 1);
               }}
+              onUsarValePista={manejarUsarValePista}
+              onAciertoInmediato={manejarAciertoInmediato}
               onCompletarIntento={manejarResultadoNodo}
               onReclamarCofre={manejarReclamarCofre}
               onTogglePracticaInfinita={alternarPracticaInfinita}
@@ -924,6 +1294,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
               configTutor={configTutor}
               ultimaMateriaId={progreso.ultimaMateriaId ?? "aritmetica"}
               ultimoBloquePorMateria={progreso.ultimoBloquePorMateria ?? {}}
+              subjectsProgress={subjectsProgressActual}
               onAbrirMapa={(matId, nivel) => {
                 setAbrirDirectoPendiente(false);
                 setMateriaSeleccionada(matId);
@@ -941,35 +1312,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
 
       {/* FOCO 3: MURO DEL TALLER */}
       {tab === "muro" && (
-        <div className="relative z-10 space-y-4">
-          <SketchCard className="flex flex-wrap items-center justify-between gap-4 p-4">
-            <div className="flex items-center gap-4">
-              <EscenaApartado tipo="muro" />
-              <div>
-                <h2 className="text-base font-black text-[#123850] sm:text-lg">
-                  Muro de Integrantes
-                </h2>
-                <p className="font-mono text-xs font-bold text-[#123850]/70">
-                  {alumnosFiltrados.length} de {alumnos.length} integrantes
-                </p>
-              </div>
-            </div>
-            <input
-              type="search"
-              value={busquedaMuro}
-              onChange={(e) => setBusquedaMuro(e.target.value)}
-              placeholder="Buscar integrante…"
-              className="w-full max-w-xs rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-2 text-sm font-bold text-[#123850]"
-            />
-          </SketchCard>
-
-          <DoodleDivider />
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {alumnosFiltrados.map((alumno) => (
-              <TarjetaAlumno key={alumno.usuario} alumno={alumno} />
-            ))}
-          </div>
+        <div className="relative z-10">
+          <MuroInteractivo alumnos={alumnos} />
         </div>
       )}
     </div>

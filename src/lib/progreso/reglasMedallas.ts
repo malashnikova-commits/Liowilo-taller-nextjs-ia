@@ -85,8 +85,20 @@ export function evaluarIntentoNodo(params: {
   errores: number;
   usoPista: boolean;
   dentroDeTiempo: boolean;
+  arco?: "semilla" | "taller" | "condicion" | "puente" | "boss";
+  esCofreCierreTema?: boolean;
 }): ResultadoIntentoNodo {
-  const { previo, modo, aciertos, totalPreguntas, errores, usoPista, dentroDeTiempo } = params;
+  const {
+    previo,
+    modo,
+    aciertos,
+    totalPreguntas,
+    errores,
+    usoPista,
+    dentroDeTiempo,
+    arco,
+    esCofreCierreTema,
+  } = params;
   const total = Math.max(1, totalPreguntas);
   const precisionPct = Math.round((Math.max(0, Math.min(total, aciertos)) / total) * 100);
   const cumplioCondicionEspecial = !usoPista && dentroDeTiempo && errores <= 1;
@@ -95,7 +107,7 @@ export function evaluarIntentoNodo(params: {
   if (modo === "dificil") {
     const aprobado = precisionPct >= 80 && !usoPista && dentroDeTiempo;
     const medallaDificilGanada = aprobado;
-    const xpGanado = aprobado ? (previo?.medallaDificil ? 20 : 60) : 0;
+    const xpGanado = aprobado ? 100 : 0;
 
     const nuevoRegistro: ProgresoNodo = {
       medallas: previo?.medallas ?? 0,
@@ -131,10 +143,15 @@ export function evaluarIntentoNodo(params: {
 
   const prevMedallas = previo?.medallas ?? 0;
   const medallasFinales = Math.max(prevMedallas, medallasGanadas) as 0 | 1 | 2 | 3;
-  const deltaMedallas = Math.max(0, medallasFinales - prevMedallas);
-  const xpPorNivel =
-    medallasGanadas === 3 ? 40 : medallasGanadas === 2 ? 25 : medallasGanadas === 1 ? 15 : 0;
-  const xpGanado = medallasGanadas === 0 ? 0 : deltaMedallas > 0 ? xpPorNivel : 5;
+  const xpBaseDiscreta =
+    esCofreCierreTema
+      ? 100
+      : arco === "condicion" || arco === "boss"
+        ? 50
+        : arco === "semilla"
+          ? 10
+          : 20;
+  const xpGanado = medallasGanadas === 0 ? 0 : xpBaseDiscreta;
 
   const nuevoRegistro: ProgresoNodo = {
     medallas: medallasFinales,

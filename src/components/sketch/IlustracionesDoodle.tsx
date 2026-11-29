@@ -42,6 +42,117 @@ function resolverSrcAvatar(avatar?: string, usuarioSlug?: string): string {
   return OPCIONES_AVATAR_ILUSTRADO[0].src;
 }
 
+const MENTOR_IDS_SVG = new Set([
+  "puma-ingeniero",
+  "euler",
+  "noether",
+  "gauss",
+  "newton",
+  "maxwell",
+  "feynman",
+  "cauchy",
+  "einstein",
+]);
+
+export function RetratoMentorSVG({
+  mentorId,
+  size = 44,
+}: {
+  mentorId: string;
+  size?: number;
+}) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#FEFEFA" />
+      <circle cx="24" cy="24" r="19" fill="#D69A3F" fillOpacity="0.16" />
+      {mentorId === "puma-ingeniero" && (
+        <>
+          <polygon points="13,18 16,10 21,15" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <polygon points="35,18 32,10 27,15" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="24" cy="25" r="10" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <circle cx="20" cy="24" r="1.6" fill="#123850" />
+          <circle cx="28" cy="24" r="1.6" fill="#123850" />
+          <polygon points="22,27 26,27 24,29.5" fill="#D69A3F" stroke="#123850" strokeWidth="1.4" />
+          <path d="M16 14 H32 L30 18 H18 Z" fill="#D69A3F" stroke="#123850" strokeWidth="1.8" />
+        </>
+      )}
+      {mentorId === "euler" && (
+        <>
+          <circle cx="24" cy="25" r="10" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M14 22 C14 14, 34 14, 34 22" fill="#D69A3F" fillOpacity="0.45" stroke="#123850" strokeWidth="2" />
+          <circle cx="20" cy="25" r="1.5" fill="#123850" />
+          <path d="M27 25 H30" stroke="#123850" strokeWidth="2" strokeLinecap="round" />
+          <path d="M20 30 Q24 32 28 30" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "noether" && (
+        <>
+          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M14 25 C14 13, 34 13, 34 25" stroke="#123850" strokeWidth="2.4" fill="none" />
+          <circle cx="19" cy="25" r="2.8" stroke="#123850" strokeWidth="1.6" fill="#FEFEFA" />
+          <circle cx="29" cy="25" r="2.8" stroke="#123850" strokeWidth="1.6" fill="#FEFEFA" />
+          <line x1="22" y1="25" x2="26" y2="25" stroke="#123850" strokeWidth="1.6" />
+          <path d="M21 31 Q24 33 27 31" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "gauss" && (
+        <>
+          <circle cx="24" cy="26" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M14 21 C16 14, 32 14, 34 21 L32 13 H16 Z" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="20.5" cy="25" r="1.5" fill="#123850" />
+          <circle cx="27.5" cy="25" r="1.5" fill="#123850" />
+          <path d="M21 30 H27" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "newton" && (
+        <>
+          <path d="M13 28 C11 18, 17 12, 24 12 C31 12, 37 18, 35 28" stroke="#123850" strokeWidth="2.4" fill="#D69A3F" fillOpacity="0.25" />
+          <circle cx="24" cy="25" r="8.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <circle cx="21" cy="24" r="1.4" fill="#123850" />
+          <circle cx="27" cy="24" r="1.4" fill="#123850" />
+          <circle cx="35" cy="14" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="1.6" />
+        </>
+      )}
+      {mentorId === "maxwell" && (
+        <>
+          <circle cx="24" cy="24" r="9" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M16 27 C16 36, 32 36, 32 27" fill="#D69A3F" fillOpacity="0.45" stroke="#123850" strokeWidth="2" />
+          <circle cx="21" cy="22" r="1.5" fill="#123850" />
+          <circle cx="27" cy="22" r="1.5" fill="#123850" />
+          <path d="M12 16 Q16 12 20 16 M28 16 Q32 12 36 16" stroke="#D69A3F" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "feynman" && (
+        <>
+          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M15 20 Q20 13 25 17 Q30 13 33 20" stroke="#123850" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <circle cx="20.5" cy="24" r="1.5" fill="#123850" />
+          <circle cx="27.5" cy="24" r="1.5" fill="#123850" />
+          <path d="M19 29 Q24 33 29 29" stroke="#D69A3F" strokeWidth="2.4" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "cauchy" && (
+        <>
+          <circle cx="24" cy="25" r="9.5" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M15 22 L19 15 L24 18 L29 15 L33 22" stroke="#123850" strokeWidth="2" fill="#D69A3F" fillOpacity="0.3" strokeLinejoin="round" />
+          <circle cx="20.5" cy="25" r="1.5" fill="#123850" />
+          <circle cx="27.5" cy="25" r="1.5" fill="#123850" />
+          <path d="M21 30 Q24 31.5 27 30" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {mentorId === "einstein" && (
+        <>
+          <path d="M11 22 C10 13, 18 10, 24 12 C30 10, 38 13, 37 22" stroke="#123850" strokeWidth="2.4" fill="#FEFEFA" strokeLinecap="round" />
+          <circle cx="24" cy="25" r="9" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <circle cx="20.5" cy="23.5" r="1.5" fill="#123850" />
+          <circle cx="27.5" cy="23.5" r="1.5" fill="#123850" />
+          <path d="M18 28 Q24 26 30 28" stroke="#D69A3F" strokeWidth="3" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function AvatarIlustrado({
   avatar,
   usuarioSlug,
@@ -55,6 +166,19 @@ export function AvatarIlustrado({
   alt?: string;
   className?: string;
 }) {
+  if (avatar && MENTOR_IDS_SVG.has(avatar)) {
+    return (
+      <span
+        role="img"
+        aria-label={alt}
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#123850] bg-[#FEFEFA] shadow-[2px_2px_0px_#123850] ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <RetratoMentorSVG mentorId={avatar} size={size} />
+      </span>
+    );
+  }
+
   const src = resolverSrcAvatar(avatar, usuarioSlug);
 
   return (
@@ -380,6 +504,28 @@ export function EmblemaMateria({
           <circle cx="36" cy="14" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="1.6" />
         </>
       )}
+      {materiaId === "dominio-espanol" && (
+        <>
+          <rect x="13" y="13" width="22" height="22" rx="4" fill="#FEFEFA" stroke="#123850" strokeWidth="2.2" />
+          <path d="M18 19 H30 M18 24 H30 M18 29 H25" stroke="#123850" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M27 29 L33 23" stroke="#D69A3F" strokeWidth="2.6" strokeLinecap="round" />
+        </>
+      )}
+      {materiaId === "espanol-ingles" && (
+        <>
+          <rect x="10" y="13" width="16" height="13" rx="3" fill="#FEFEFA" stroke="#123850" strokeWidth="2" />
+          <rect x="22" y="22" width="16" height="13" rx="3" fill="#D69A3F" fillOpacity="0.4" stroke="#123850" strokeWidth="2" />
+          <path d="M14 19 H22 M26 28 H34" stroke="#123850" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {materiaId === "razonamiento-matematico" && (
+        <>
+          <circle cx="24" cy="15" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
+          <circle cx="15" cy="30" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
+          <circle cx="33" cy="30" r="3" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
+          <path d="M22 18 L17 27 M26 18 L31 27 M18 30 H30" stroke="#123850" strokeWidth="1.8" strokeDasharray="2 2" />
+        </>
+      )}
     </svg>
   );
 }
@@ -413,7 +559,12 @@ export type NombreIconoDoodle =
   | "idea"
   | "llave"
   | "mochila"
-  | "pin";
+  | "pin"
+  | "puma-peso"
+  | "garrita-cristal"
+  | "trofeo"
+  | "tienda"
+  | "mentor";
 
 export function IconoDoodle({
   nombre,
@@ -651,6 +802,38 @@ export function IconoDoodle({
         <>
           <circle cx="12" cy="9" r="5" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
           <path d="M12 14 V21" stroke="#123850" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {nombre === "puma-peso" && (
+        <>
+          <circle cx="12" cy="12" r="8.5" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
+          <circle cx="12" cy="12" r="5.5" fill="#FEFEFA" stroke="#123850" strokeWidth="1.5" />
+          <path d="M10 15 V9 H13 C14.2 9 14.5 11.8 13 11.8 H10" stroke="#123850" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {nombre === "garrita-cristal" && (
+        <>
+          <polygon points="12,3 19,10 16,20 8,20 5,10" fill="#D69A3F" fillOpacity="0.45" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M12 3 V20 M5 10 H19" stroke="#123850" strokeWidth="1.5" />
+        </>
+      )}
+      {nombre === "trofeo" && (
+        <>
+          <path d="M7 5 H17 V10 C17 13.5, 14.8 15, 12 15 C9.2 15, 7 13.5, 7 10 Z" fill="#D69A3F" stroke="#123850" strokeWidth="2" />
+          <path d="M7 7 H4 C4 10, 5.5 11, 7 11 M17 7 H20 C20 10, 18.5 11, 17 11 M12 15 V19 M8 19 H16" stroke="#123850" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {nombre === "tienda" && (
+        <>
+          <path d="M4 9 L6 4 H18 L20 9 Z" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="5" y="9" width="14" height="11" fill="#FEFEFA" stroke="#123850" strokeWidth="2" />
+          <rect x="9.5" y="13" width="5" height="7" fill="#D69A3F" stroke="#123850" strokeWidth="1.8" />
+        </>
+      )}
+      {nombre === "mentor" && (
+        <>
+          <path d="M3 9 L12 5 L21 9 L12 13 Z" fill="#D69A3F" stroke="#123850" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M7 11 V16 C7 18, 17 18, 17 16 V11" stroke="#123850" strokeWidth="2" strokeLinecap="round" />
         </>
       )}
     </svg>

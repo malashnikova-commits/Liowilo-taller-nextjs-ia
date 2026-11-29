@@ -59,6 +59,78 @@ interface PlantillaAnatomiaMateria {
 }
 
 const BANCO_ANATOMIA_POR_MATERIA: Record<MateriaId, PlantillaAnatomiaMateria> = {
+  "dominio-espanol": {
+    conceptoBase: "Estructura sintáctica, conectores lógicos y precisión semántica técnica",
+    simbolos: [
+      { symbol: "S→V→O", name: "Orden sintáctico", spokenForm: "sujeto seguido de verbo y objeto", unit: "sintaxis", meaning: "Identifica quién realiza la acción, qué acción ocurre y sobre qué recae." },
+      { symbol: "P⇒Q", name: "Relación causal o condicional", spokenForm: "si ocurre P entonces se sigue Q", unit: "lógica", meaning: "Marca conectores como 'por lo tanto', 'dado que' o 'siempre que'." },
+    ],
+    formula: {
+      latex: "\\text{Sentido} = \\text{Término} + \\text{Conector} + \\text{Contexto}",
+      readableFormula: "Sentido = Término + Conector + Contexto",
+      spokenTranslation: "El sentido exacto de un enunciado técnico depende del término elegido, su conector lógico y el contexto.",
+      variables: [
+        { symbol: "Término", name: "Palabra clave precisa", siUnit: "léxico", relation: "Evita ambigüedades entre magnitudes distintas." },
+        { symbol: "Conector", name: "Nexo lógico", siUnit: "relación", relation: "Define causa, contraste o condición." },
+        { symbol: "Contexto", name: "Marco disciplinar", siUnit: "semántica", relation: "Resuelve la polisemia científica." },
+      ],
+    },
+    pasosBase: [
+      "Paso 1: Localizar el verbo principal y el sujeto real ignorando incisos entre comas.",
+      "Paso 2: Identificar conectores lógicos (causa, contraste, condición) y restricciones.",
+      "Paso 3: Verificar el significado técnico de cada término dentro de su disciplina.",
+      "Paso 4: Confirmar que la conclusión no extrapole datos ausentes en el texto.",
+    ],
+    tagsHistoricos: ["idea-principal", "conectores-logicos", "precision-semantica"],
+  },
+  "espanol-ingles": {
+    conceptoBase: "Traducción técnica español-inglés y lectura de documentación STEM",
+    simbolos: [
+      { symbol: "S+V+O", name: "Cláusula inglesa fija", spokenForm: "sujeto explícito más verbo más objeto", unit: "gramática", meaning: "En inglés técnico el sujeto (como 'it') siempre aparece explícito." },
+      { symbol: "Adj→N", name: "Modificador previo", spokenForm: "modificador antes del sustantivo núcleo", unit: "orden", meaning: "Las cadenas de sustantivos en inglés se leen de derecha a izquierda." },
+    ],
+    formula: {
+      latex: "\\text{EN: } [\\text{Mod}_1\\ \\text{Mod}_2\\ \\text{Núcleo}] \\equiv \\text{ES: } [\\text{Núcleo de Mod}_2\\ \\text{de Mod}_1]",
+      readableFormula: "EN: [Mod₁ Mod₂ Núcleo] <=> ES: [Núcleo de Mod₂ de Mod₁]",
+      spokenTranslation: "En frases nominales técnicas del inglés, el núcleo va al final y se traduce hacia la izquierda.",
+      variables: [
+        { symbol: "Núcleo", name: "Sustantivo principal", siUnit: "término", relation: "Define qué objeto o magnitud se describe." },
+        { symbol: "Mod₁,₂", name: "Adjetivos o sustantivos previos", siUnit: "atributo", relation: "Califican al núcleo desde la izquierda." },
+        { symbol: "Sujeto", name: "Entidad explícita", siUnit: "rol", relation: "Obligatorio en oraciones declarativas en inglés." },
+      ],
+    },
+    pasosBase: [
+      "Paso 1: Detectar falsos cognados ('actual' = real, 'library' = biblioteca de código).",
+      "Paso 2: Identificar el núcleo del grupo nominal al final de la frase.",
+      "Paso 3: Traducir conectores y comparativos manteniendo el sentido de desigualdad.",
+      "Paso 4: Verificar unidades y notación numérica anglosajona (punto decimal).",
+    ],
+    tagsHistoricos: ["cognados-stem", "voz-pasiva", "documentacion-en"],
+  },
+  "razonamiento-matematico": {
+    conceptoBase: "Patrones inductivos, conteo sistemático y búsqueda de invariantes",
+    simbolos: [
+      { symbol: "Δaₙ", name: "Diferencia finita", spokenForm: "diferencia entre términos consecutivos", unit: "pasos", meaning: "Resta aₙ₊₁ - aₙ para descubrir la regla oculta de una sucesión." },
+      { symbol: "∴", name: "Por lo tanto", spokenForm: "se concluye necesariamente que", unit: "deducción", meaning: "Indica una conclusión lógica válida a partir de las premisas." },
+    ],
+    formula: {
+      latex: "N_{\\text{total}} = n_1 \\times n_2 \\quad ; \\quad \\Delta a_n = a_{n+1} - a_n",
+      readableFormula: "N_total = n₁ × n₂  y  Δaₙ = aₙ₊₁ - aₙ",
+      spokenTranslation: "El total de combinaciones independientes es el producto de opciones por etapa, y la diferencia finita mide el salto entre términos.",
+      variables: [
+        { symbol: "n₁, n₂", name: "Opciones por etapa", siUnit: "casos", relation: "Se multiplican cuando las elecciones son sucesivas." },
+        { symbol: "Δaₙ", name: "Salto sucesivo", siUnit: "diferencia", relation: "Si es constante, la sucesión crece linealmente." },
+        { symbol: "N_total", name: "Casos posibles", siUnit: "casos", relation: "Cubre todo el espacio de conteo sin repetir." },
+      ],
+    },
+    pasosBase: [
+      "Paso 1: Calcular las diferencias entre términos vecinos para ver si hay patrón constante.",
+      "Paso 2: En conteo, distinguir si las opciones se suman ('o') o se multiplican ('y').",
+      "Paso 3: Buscar una cantidad invariante o paridad que nunca cambie en el proceso.",
+      "Paso 4: Comprobar la respuesta con un caso pequeño (n = 1, 2, 3).",
+    ],
+    tagsHistoricos: ["sucesiones-finitas", "principio-producto", "invariantes"],
+  },
   aritmetica: {
     conceptoBase: "Suma acumulada y razones proporcionales entre cantidades",
     simbolos: [

@@ -3,14 +3,22 @@
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CompartirEnlace } from "@/components/sketch/CompartirEnlace";
-import { AvatarIlustrado } from "@/components/sketch/IlustracionesDoodle";
+import { AvatarIlustrado, IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SoundControl } from "@/components/sketch/SoundControl";
+import { obtenerMentor } from "@/lib/economia/mentores";
 import { playToggle } from "@/lib/sonidosGlobal";
 
 const NOMBRE_APP = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "~/plataforma-aula";
 
 export function BarraSuperior() {
-  const { usuario, hidratado, estadoGuardado, cerrarSesion } = useAuth();
+  const { usuario, hidratado, estadoGuardado, hudGamificacion, cerrarSesion } = useAuth();
+  const xpPct =
+    hudGamificacion && hudGamificacion.xpToNextLevel > 0
+      ? Math.min(100, Math.round((hudGamificacion.currentXP / hudGamificacion.xpToNextLevel) * 100))
+      : 0;
+  const mentorActivo = hudGamificacion
+    ? obtenerMentor(hudGamificacion.activeAvatarId)
+    : null;
 
   return (
     <header className="sticky top-0 z-20 border-b-2 border-dashed border-[#123850]/30 bg-[#FEFEFA]/95 backdrop-blur-sm">
@@ -32,6 +40,63 @@ export function BarraSuperior() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {hidratado && usuario && hudGamificacion && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Nivel + Barra XP */}
+              <div
+                className="flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 shadow-[2px_2px_0px_#123850]"
+                title={`${hudGamificacion.currentXP}/${hudGamificacion.xpToNextLevel} XP para el siguiente nivel`}
+              >
+                <span className="font-mono text-[11px] font-black text-[#123850]">
+                  Nv.{hudGamificacion.level}
+                </span>
+                <div className="h-2.5 w-16 overflow-hidden rounded-full border border-[#123850] bg-[#123850]/10">
+                  <div
+                    className="barra-rayada-oro h-full transition-all duration-300"
+                    style={{ width: `${xpPct}%` }}
+                  />
+                </div>
+                <span className="hidden font-mono text-[10px] font-bold text-[#123850]/75 sm:inline">
+                  {hudGamificacion.currentXP}/{hudGamificacion.xpToNextLevel}
+                </span>
+              </div>
+
+              {/* Puma Pesos */}
+              <span
+                title="Saldo de Puma Pesos"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/25 px-2.5 py-1 font-mono text-xs font-black text-[#123850]"
+              >
+                <IconoDoodle nombre="puma-peso" size={14} />
+                <span>{hudGamificacion.pumaPesos}</span>
+              </span>
+
+              {/* Garritas de Cristal */}
+              <span
+                title="Saldo de Garritas de Cristal"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]"
+              >
+                <IconoDoodle nombre="garrita-cristal" size={14} />
+                <span>{hudGamificacion.garritasCristal}</span>
+              </span>
+
+              {/* Racha Diaria */}
+              <span
+                title="Racha diaria"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2 py-1 font-mono text-xs font-black text-[#123850]"
+              >
+                <IconoDoodle nombre="flama" size={13} />
+                <span>{hudGamificacion.rachaDias}d</span>
+              </span>
+
+              {hudGamificacion.multiplicadorActivo > 1 && (
+                <span className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-2 py-1 font-mono text-[10px] font-black text-[#123850]">
+                  <IconoDoodle nombre="rayo" size={12} />
+                  <span>{hudGamificacion.multiplicadorActivo}x XP</span>
+                </span>
+              )}
+            </div>
+          )}
+
           {hidratado && usuario && (
             <>
               {estadoGuardado !== "inactivo" && (
@@ -45,9 +110,13 @@ export function BarraSuperior() {
               )}
 
               <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 py-0.5 pl-1 pr-2.5 font-mono text-xs font-black text-[#123850]">
-                <AvatarIlustrado avatar={usuario.avatar} size={24} alt={usuario.alias} />
-                <span>{usuario.alias}</span>
-                <span className="rounded bg-[#D69A3F] px-1.5 py-0.2 text-[10px] uppercase">
+                <AvatarIlustrado
+                  avatar={hudGamificacion?.activeAvatarId ?? usuario.avatar}
+                  size={24}
+                  alt={mentorActivo ? mentorActivo.nombre : usuario.alias}
+                />
+                <span className="max-w-[110px] truncate">{usuario.alias}</span>
+                <span className="rounded bg-[#D69A3F] px-1.5 py-0.2 text-[10px] uppercase text-[#123850]">
                   {usuario.rol === "tutor" ? "Tutor" : "Alumnado"}
                 </span>
               </span>

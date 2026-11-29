@@ -15,6 +15,7 @@ import {
   type ProgresoNodo,
   type ResultadoIntentoNodo,
 } from "@/lib/progreso/reglasMedallas";
+import { obtenerConsejoContextualMentor } from "@/lib/economia/mentores";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 
 interface ReproductorNodoProps {
@@ -27,12 +28,16 @@ interface ReproductorNodoProps {
   modoPracticaInfinita: boolean;
   weakConcepts?: ConceptoDebil[];
   avatarId?: string;
+  pistasGratis?: number;
+  onUsarValePista?: () => void;
+  onAciertoInmediato?: () => void;
   onCerrar: () => void;
   onCompletarIntento: (
     resultado: ResultadoIntentoNodo,
     nodo: DescriptorNodo,
     conceptosFallados?: ConceptoDebil[],
-    conceptosDominados?: string[]
+    conceptosDominados?: string[],
+    duracionSegundos?: number
   ) => void;
   onIrPuenteMateria: (materiaId: MateriaId) => void;
   onIrSiguienteNodo: () => void;
@@ -47,12 +52,19 @@ export function ReproductorNodo({
   vidasRestantes,
   modoPracticaInfinita,
   weakConcepts = [],
-  avatarId = "cohete",
+  avatarId = "puma-ingeniero",
+  pistasGratis = 0,
+  onUsarValePista,
+  onAciertoInmediato,
   onCerrar,
   onCompletarIntento,
   onIrPuenteMateria,
   onIrSiguienteNodo,
 }: ReproductorNodoProps) {
+  const guiaMentor = useMemo(
+    () => obtenerConsejoContextualMentor(nodo.mentorId ?? avatarId, nodo.materiaId, nodo.escalonPedagogico),
+    [nodo.mentorId, avatarId, nodo.materiaId, nodo.escalonPedagogico]
+  );
   const dificilDisponible = nodoTieneModoDificilDisponible(
     progresoNodo,
     bloqueDificilDesbloqueado
@@ -139,11 +151,14 @@ export function ReproductorNodo({
         errores: sigErrores,
         usoPista,
         dentroDeTiempo: segundosRestantes > 0,
+        arco: nodo.arco,
+        esCofreCierreTema: nodo.esCofreCierreTema,
       });
       if (res.aprobado) playChime();
       else playToggle(false);
+      const duracionSegundos = Math.max(1, limiteSegundos - segundosRestantes);
       setResultadoFinal(res);
-      onCompletarIntento(res, nodo, falladosLista, dominadosLista);
+      onCompletarIntento(res, nodo, falladosLista, dominadosLista, duracionSegundos);
     }
   };
 
@@ -174,7 +189,8 @@ export function ReproductorNodo({
 
     if (esCorrecta) {
       playPop();
-      setFeedbackPaso("Correcto");
+      setFeedbackPaso("Correcto · +2 XP · +3 Puma Pesos");
+      onAciertoInmediato?.();
       window.setTimeout(() => {
         avanzarTrasPregunta(sigAciertos, sigErrores, sigFallados, sigDominados);
       }, 450);
@@ -275,6 +291,24 @@ export function ReproductorNodo({
         </div>
 
         <h2 className="text-lg font-black text-[#123850] sm:text-xl">{nodo.etiquetaCompleta}</h2>
+
+        {/* Guía Contextual del Avatar Mentor Activo */}
+        <div className="flex items-center gap-3 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 shadow-[2px_2px_0px_#123850]">
+          <AvatarIlustrado avatar={guiaMentor.mentor.id} size={38} alt={guiaMentor.mentor.nombre} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[11px] font-black text-[#123850]">
+                {guiaMentor.mentor.nombre}
+              </span>
+              {nodo.esPracticaMentor && nodo.bonoExtraXP && (
+                <span className="rounded bg-[#D69A3F] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+                  Práctica Especial +{Math.round(nodo.bonoExtraXP * 100)}% XP
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-medium text-[#123850]/85">{guiaMentor.consejo}</p>
+          </div>
+        </div>
 
         <div className="rounded-xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/10 px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -623,18 +657,35 @@ export function ReproductorNodo({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {modo === "normal" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  playToggle(!mostrarPista);
-                  setUsoPista(true);
-                  setMostrarPista((s) => !s);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#123850]/30 bg-[#FEFEFA] px-3 py-1 font-mono text-[11px] font-bold text-[#123850]/70"
-              >
-                <IconoDoodle nombre="idea" size={13} />
-                <span>{mostrarPista ? "Ocultar pista" : "Pista (anula 2★/3★)"}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playToggle(!mostrarPista);
+                    setUsoPista(true);
+                    setMostrarPista((s) => !s);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#123850]/30 bg-[#FEFEFA] px-3 py-1 font-mono text-[11px] font-bold text-[#123850]/70"
+                >
+                  <IconoDoodle nombre="idea" size={13} />
+                  <span>{mostrarPista ? "Ocultar pista" : "Pista (anula 2★/3★)"}</span>
+                </button>
+
+                {pistasGratis > 0 && !mostrarPista && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      onUsarValePista?.();
+                      setMostrarPista(true);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]"
+                  >
+                    <IconoDoodle nombre="llave" size={12} />
+                    <span>Usar Vale ({pistasGratis})</span>
+                  </button>
+                )}
+              </div>
             ) : (
               <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#123850]/70">
                 <IconoDoodle nombre="rayo" size={13} />

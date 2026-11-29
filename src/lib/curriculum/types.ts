@@ -2,6 +2,9 @@ export type NivelBloque = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type MateriaId =
   | "aritmetica"
+  | "dominio-espanol"
+  | "espanol-ingles"
+  | "razonamiento-matematico"
   | "algebra"
   | "trigonometria"
   | "logaritmos-funciones"

@@ -1,6 +1,7 @@
 import { MATERIAS_1_A_6 } from "./datosMaterias1a6";
 import { MATERIAS_7_A_12 } from "./datosMaterias7a12";
 import { MATERIAS_13_A_18 } from "./datosMaterias13a18";
+import { MATERIAS_IDIOMA_Y_RAZONAMIENTO } from "./datosMateriasIdiomaRazonamiento";
 import {
   CONFIG_TUTOR_VACIA,
   type BloqueCurricular,
@@ -10,39 +11,122 @@ import {
   type TemaCurricular,
 } from "./types";
 
-const ORDEN_DIFICULTAD_MATERIAS: Record<MateriaId, number> = {
-  aritmetica: 1,
-  algebra: 2,
-  geometria: 3,
-  trigonometria: 4,
-  "logaritmos-funciones": 5,
-  "algoritmos-programacion": 6,
-  "probabilidad-estadistica": 7,
-  "derivadas-integrales": 8,
-  "cinematica-dinamica": 9,
-  termodinamica: 10,
-  "calculo-multivariable": 11,
-  "ecuaciones-diferenciales": 12,
-  electromagnetismo: 13,
-  "sistemas-senales": 14,
-  "analisis-matematico": 15,
-  topologia: 16,
-  "geometria-diferencial": 17,
-  "calculo-estocastico": 18,
+interface MetaMateria15 {
+  orden: number;
+  nombre: string;
+  lema: string;
+}
+
+const ESPECIFICACION_15_MATERIAS: Partial<Record<MateriaId, MetaMateria15>> = {
+  aritmetica: {
+    orden: 1,
+    nombre: "Aritmética",
+    lema: "Operaciones fundamentales, fracciones, razones y proporciones",
+  },
+  "dominio-espanol": {
+    orden: 2,
+    nombre: "Dominio del Idioma (Español)",
+    lema: "Comprensión lectora técnica, sintaxis y precisión semántica",
+  },
+  "espanol-ingles": {
+    orden: 3,
+    nombre: "Español a Inglés",
+    lema: "Traducción técnica, vocabulario científico y lectura de documentación",
+  },
+  "razonamiento-matematico": {
+    orden: 4,
+    nombre: "Razonamiento Matemático",
+    lema: "Sucesiones, lógica inductiva, patrones espaciales y conteo",
+  },
+  algebra: {
+    orden: 5,
+    nombre: "Álgebra",
+    lema: "Expresiones, polinomios, productos notables, factorización y sistemas de ecuaciones",
+  },
+  geometria: {
+    orden: 6,
+    nombre: "Geometría",
+    lema: "Geometría euclidiana, áreas, volúmenes, semejanza y trigonometría plana básica",
+  },
+  trigonometria: {
+    orden: 7,
+    nombre: "Trigonometría",
+    lema: "Identidades, círculo unitario, funciones trigonométricas y leyes de senos/cosenos",
+  },
+  "logaritmos-funciones": {
+    orden: 8,
+    nombre: "Logaritmos y Funciones",
+    lema: "Propiedades logarítmicas, funciones exponenciales, dominio, rango y graficación",
+  },
+  "probabilidad-estadistica": {
+    orden: 9,
+    nombre: "Probabilidad y Estadística",
+    lema: "Combinatoria, distribuciones, medidas de dispersión e inferencia",
+  },
+  "derivadas-integrales": {
+    orden: 10,
+    nombre: "Cálculo Diferencial e Integral",
+    lema: "Límites, reglas de derivación, optimización e integración definida/indefinida",
+  },
+  "cinematica-dinamica": {
+    orden: 11,
+    nombre: "Física General",
+    lema: "Cinemática, leyes de Newton, trabajo, energía y conservación del momento",
+  },
+  termodinamica: {
+    orden: 12,
+    nombre: "Mecánica y Termodinámica",
+    lema: "Estática, dinámica del cuerpo rígido, fluidos, calor y leyes termodinámicas",
+  },
+  electromagnetismo: {
+    orden: 13,
+    nombre: "Electromagnetismo y Circuitos",
+    lema: "Electrostática, leyes de Kirchhoff, magnetismo e inducción",
+  },
+  "sistemas-senales": {
+    orden: 14,
+    nombre: "Ondas, Óptica y Sistemas/Señales",
+    lema: "Movimiento armónico, acústica, óptica física y transformadas básicas",
+  },
+  "algoritmos-programacion": {
+    orden: 15,
+    nombre: "Programación y Análisis Matemático Avanzado",
+    lema: "Algoritmos, estructuras de datos, lógica formal, cálculo multivariable y ecuaciones diferenciales",
+  },
 };
 
-export const CATALOGO_MATERIAS: MateriaCurricular[] = [
+const ALIAS_MATERIA_CONSOLIDADA: Partial<Record<MateriaId, MateriaId>> = {
+  "analisis-matematico": "algoritmos-programacion",
+  "calculo-multivariable": "algoritmos-programacion",
+  "ecuaciones-diferenciales": "algoritmos-programacion",
+  topologia: "geometria",
+  "geometria-diferencial": "geometria",
+  "calculo-estocastico": "probabilidad-estadistica",
+};
+
+const TODAS_LAS_MATERIAS_RAW: MateriaCurricular[] = [
   ...MATERIAS_1_A_6,
   ...MATERIAS_7_A_12,
   ...MATERIAS_13_A_18,
-]
-  .map((materia) => ({
-    ...materia,
-    orden: ORDEN_DIFICULTAD_MATERIAS[materia.id] ?? materia.orden,
-  }))
+  ...MATERIAS_IDIOMA_Y_RAZONAMIENTO,
+];
+
+export const CATALOGO_15_MATERIAS: MateriaCurricular[] = TODAS_LAS_MATERIAS_RAW.filter(
+  (m) => Boolean(ESPECIFICACION_15_MATERIAS[m.id])
+)
+  .map((materia) => {
+    const spec = ESPECIFICACION_15_MATERIAS[materia.id]!;
+    return {
+      ...materia,
+      orden: spec.orden,
+      nombre: spec.nombre,
+      lema: spec.lema,
+    };
+  })
   .sort((a, b) => a.orden - b.orden);
 
-export const CATALOGO_12_MATERIAS: MateriaCurricular[] = CATALOGO_MATERIAS;
+export const CATALOGO_MATERIAS: MateriaCurricular[] = CATALOGO_15_MATERIAS;
+export const CATALOGO_12_MATERIAS: MateriaCurricular[] = CATALOGO_15_MATERIAS;
 
 // Expansión >= 7x: cada tema se divide en 7 u 8 métodos de resolución (10 a 50 nodos por método)
 export const FACTOR_ESCALA_METODOS = 7;
@@ -60,7 +144,8 @@ export function claveBloque(materiaId: MateriaId, bloqueId: string): string {
 }
 
 export function obtenerMateria(materiaId: MateriaId): MateriaCurricular {
-  return CATALOGO_12_MATERIAS.find((m) => m.id === materiaId) ?? CATALOGO_12_MATERIAS[0];
+  const resuelto = ALIAS_MATERIA_CONSOLIDADA[materiaId] ?? materiaId;
+  return CATALOGO_15_MATERIAS.find((m) => m.id === resuelto) ?? CATALOGO_15_MATERIAS[0];
 }
 
 export function obtenerBloque(materiaId: MateriaId, bloqueId: string): BloqueCurricular {

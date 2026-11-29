@@ -1271,6 +1271,128 @@ export function generarPreguntasPorMateria(params: {
       break;
     }
 
+    case "dominio-espanol": {
+      const conectores = [
+        { frase: "La resistencia subió; ___, la corriente disminuyó.", correcta: "por lo tanto", malas: ["sin embargo", "aunque", "además"] },
+        { frase: "El algoritmo es exacto; ___, tarda demasiado con datos grandes.", correcta: "sin embargo", malas: ["por consiguiente", "dado que", "así que"] },
+        { frase: "___ la temperatura supere 100 °C, el agua hervirá a 1 atm.", correcta: "Siempre que", malas: ["No obstante", "A pesar de que", "En cambio"] },
+      ];
+      const item = conectores[entero(rng, 0, conectores.length - 1)];
+      const nPal = entero(rng, 4, 9);
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Elige el conector lógico que mantiene la relación exacta: "${item.frase}"`,
+        item.correcta,
+        item.malas,
+        "Identifica si la segunda idea es consecuencia directa, contraste o condición.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Un párrafo técnico tiene ${nPal} restricciones obligatorias y añade 2 restricciones de borde al final. ¿Cuántas restricciones totales debe cumplir el código?`,
+        pista: "Suma las restricciones iniciales más las condiciones de borde.",
+        respuestaNumerica: nPal + 2,
+        tolerancia: 0.01,
+        unidad: "reglas",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para analizar un enunciado técnico sin cometer errores de lectura:",
+        [
+          "Identificar el sujeto real y el verbo principal de la oración",
+          "Subrayar conectores lógicos y cuantificadores ('siempre', 'al menos')",
+          "Verificar la acepción científica exacta de cada término en contexto",
+          "Comprobar que la conclusión no extrapole datos fuera del texto",
+        ],
+        "Primero estructura gramatical, luego conectores/cuantificadores, semántica y validación.",
+        rng
+      );
+      break;
+    }
+
+    case "espanol-ingles": {
+      const pares = [
+        { en: "Heat transfer rate", es: "Tasa de transferencia de calor", malas: ["Calor de tasa transferida", "Transferencia caliente rápida", "Tasa de calor actual"] },
+        { en: "Current voltage limit", es: "Límite de voltaje vigente", malas: ["Límite de voltaje real", "Límite de corriente actual", "Voltaje de librería"] },
+        { en: "Out of bounds error", es: "Error fuera de límites", malas: ["Error de salida rápida", "Fallo de memoria actual", "Error sin conexión"] },
+      ];
+      const item = pares[entero(rng, 0, pares.length - 1)];
+      const valor = entero(rng, 12, 45);
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Traduce con precisión técnica la expresión "${item.en}":`,
+        item.es,
+        item.malas,
+        "Lee los grupos nominales de derecha a izquierda y evita falsos cognados como 'actual' o 'current'.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `En un manual en inglés dice: "Set the delay to twice ${valor} milliseconds". ¿Cuántos milisegundos debes configurar?`,
+        pista: "'Twice' significa exactamente el doble (× 2).",
+        respuestaNumerica: valor * 2,
+        tolerancia: 0.01,
+        unidad: "ms",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para traducir un sustantivo compuesto técnico del inglés al español:",
+        [
+          "Localizar el sustantivo núcleo situado al final de la frase",
+          "Identificar los modificadores que aparecen a la izquierda del núcleo",
+          "Traducir de derecha a izquierda enlazando con 'de'",
+          "Verificar que no exista ningún falso cognado en la frase",
+        ],
+        "Núcleo al final, modificadores previos, lectura derecha-izquierda y revisión de cognados.",
+        rng
+      );
+      break;
+    }
+
+    case "razonamiento-matematico": {
+      const a0 = entero(rng, 2, 7);
+      const d = entero(rng, 3, 6);
+      const t1 = a0;
+      const t2 = a0 + d;
+      const t3 = a0 + 2 * d;
+      const t4 = a0 + 3 * d;
+      const t5 = a0 + 4 * d;
+      const op1 = entero(rng, 3, 5);
+      const op2 = entero(rng, 2, 4);
+      p1 = crearOpcionMultiple(
+        `${nodoId}-p1`,
+        `[${temaTitulo}]${etiquetaMetodo} Si un proceso tiene ${op1} rutas de ida y ${op2} rutas de regreso, ¿cuántos viajes distintos de ida y vuelta hay?`,
+        String(op1 * op2),
+        [String(op1 + op2), String(op1 * op2 + 1), String(Math.max(1, op1 - op2))],
+        "Como eliges una ruta de ida Y luego una de regreso, aplica el principio multiplicativo.",
+        rng
+      );
+      p2 = {
+        id: `${nodoId}-p2`,
+        tipo: "numerico",
+        enunciado: `Observa la sucesión: ${t1}, ${t2}, ${t3}, ${t4}, ... ¿Qué número sigue en la quinta posición?`,
+        pista: "Calcula la diferencia constante entre términos consecutivos.",
+        respuestaNumerica: t5,
+        tolerancia: 0.01,
+        unidad: "u",
+      };
+      p3 = crearOrdenarPasos(
+        `${nodoId}-p3`,
+        "Ordena los pasos para resolver un problema de conteo o patrón inductivo:",
+        [
+          "Probar la regla con casos pequeños (n = 1, 2, 3)",
+          "Calcular diferencias o razones entre términos consecutivos",
+          "Decidir si las opciones se suman ('o') o se multiplican ('y')",
+          "Verificar el resultado final comprobando que no haya duplicados",
+        ],
+        "Casos pequeños, diferencias/razones, principio correcto y verificación.",
+        rng
+      );
+      break;
+    }
+
     case "geometria-diferencial": {
       const r = entero(rng, 2, 10 * escala);
       const kappa = Math.round((1 / r) * 1000) / 1000;

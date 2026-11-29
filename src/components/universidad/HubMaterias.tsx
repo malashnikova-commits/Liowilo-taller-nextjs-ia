@@ -8,7 +8,7 @@ import {
 } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
-import { CATALOGO_12_MATERIAS, obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
+import { CATALOGO_15_MATERIAS, obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
 import { obtenerSiguienteNodoPendiente } from "@/lib/curriculum/generadorNodos";
 import {
   META_NIVELES_BLOQUE,
@@ -16,6 +16,7 @@ import {
   type MateriaId,
   type NivelBloque,
 } from "@/lib/curriculum/types";
+import type { SubjectProgressResumen } from "@/lib/economia/motorEconomia";
 import {
   resumirMedallasBloque,
   resumirMedallasMateria,
@@ -28,6 +29,7 @@ interface HubMateriasProps {
   configTutor: ConfigCurricularTutor;
   ultimaMateriaId: MateriaId;
   ultimoBloquePorMateria: Partial<Record<MateriaId, NivelBloque>>;
+  subjectsProgress?: Partial<Record<MateriaId, SubjectProgressResumen>>;
   onAbrirMapa: (materiaId: MateriaId, nivelBloque: NivelBloque) => void;
   onPracticarDirecto: (materiaId: MateriaId, nivelBloque: NivelBloque) => void;
 }
@@ -37,6 +39,7 @@ export function HubMaterias({
   configTutor,
   ultimaMateriaId,
   ultimoBloquePorMateria,
+  subjectsProgress = {},
   onAbrirMapa,
   onPracticarDirecto,
 }: HubMateriasProps) {
@@ -98,9 +101,9 @@ export function HubMaterias({
         </div>
       </SketchCard>
 
-      {/* Cuadrícula de las 18 Materias */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {CATALOGO_12_MATERIAS.map((materia) => {
+      {/* Cuadrícula de las 15 Materias ordenadas por dificultad */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {CATALOGO_15_MATERIAS.map((materia) => {
           const nivelActivo = ultimoBloquePorMateria[materia.id] ?? 1;
           const bloqueActivo =
             materia.bloques.find((b) => b.nivel === nivelActivo) ?? materia.bloques[0];
@@ -112,12 +115,19 @@ export function HubMaterias({
             mapaNodos,
             configTutor
           );
-          const pctUmbral = Math.min(
-            100,
-            Math.round(
-              (resumenBloque.medallasObtenidas / Math.max(1, resumenBloque.umbralDificil)) * 100
-            )
-          );
+          const subProg = subjectsProgress[materia.id];
+          const pctMateria =
+            subProg?.progressPercent ??
+            (resumenMateria.totalNodos > 0
+              ? Math.min(100, Math.round((resumenMateria.nodosCompletados / resumenMateria.totalNodos) * 100))
+              : 0);
+          const estadoMateria =
+            subProg?.status ??
+            (resumenMateria.totalNodos > 0 && resumenMateria.nodosCompletados >= resumenMateria.totalNodos
+              ? "Completado"
+              : resumenMateria.nodosCompletados > 0
+                ? "En curso"
+                : "Desbloqueado");
           const esReciente = ultimaMateriaId === materia.id;
 
           return (
@@ -127,6 +137,23 @@ export function HubMaterias({
               className="flex flex-col justify-between gap-3.5 p-5"
             >
               <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-lg border border-[#123850] bg-[#FEFEFA] px-2 py-0.5 font-mono text-[10px] font-black text-[#123850]">
+                    Dificultad {materia.orden}/15
+                  </span>
+                  <span
+                    className={`rounded-lg border border-[#123850] px-2 py-0.5 font-mono text-[10px] font-black text-[#123850] ${
+                      estadoMateria === "Completado"
+                        ? "bg-[#D69A3F]"
+                        : estadoMateria === "En curso"
+                          ? "bg-[#D69A3F]/30"
+                          : "bg-[#FEFEFA]"
+                    }`}
+                  >
+                    {estadoMateria}
+                  </span>
+                </div>
+
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <EmblemaMateria materiaId={materia.id} size={42} />
@@ -177,16 +204,21 @@ export function HubMaterias({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between font-mono text-[11px] font-bold text-[#123850]/70">
-                    <span>
-                      2/3: {resumenBloque.medallasObtenidas}/{resumenBloque.umbralDificil}
+                  <div className="flex items-center justify-between font-mono text-[11px] font-bold text-[#123850]/75">
+                    <span className="inline-flex items-center gap-1">
+                      <IconoDoodle nombre="estrella" size={12} />
+                      <span>
+                        {resumenMateria.medallasObtenidas}/{resumenMateria.maxMedallas}
+                      </span>
                     </span>
-                    <span>{resumenBloque.totalNodos} nodos</span>
+                    <span>
+                      {pctMateria}% · {resumenBloque.totalNodos} nodos/bloque
+                    </span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full border-2 border-[#123850] bg-[#123850]/10 p-0.5">
                     <div
                       className="barra-rayada-oro h-full rounded-full transition-all duration-300"
-                      style={{ width: `${pctUmbral}%` }}
+                      style={{ width: `${pctMateria}%` }}
                     />
                   </div>
                 </div>

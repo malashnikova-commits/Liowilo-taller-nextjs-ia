@@ -3,7 +3,7 @@
 import type { MateriaId } from "@/lib/curriculum/types";
 
 interface FondoTematicoProps {
-  apartado: "auth" | "campus" | "materia" | "aula" | "muro";
+  apartado: "auth" | "campus" | "materia" | "aula" | "muro" | "mentores" | "logros";
   materiaId?: MateriaId | null;
 }
 
@@ -96,7 +96,7 @@ export function FondoTematico({ apartado, materiaId }: FondoTematicoProps) {
                 <ellipse cx="55" cy="58" rx="18" ry="10" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.2" />
               </>
             )}
-            {(materiaId === "aritmetica" || materiaId === "probabilidad-estadistica" || materiaId === "cinematica-dinamica" || materiaId === "electromagnetismo" || materiaId === "algoritmos-programacion" || materiaId === "termodinamica" || !materiaId) && (
+            {(materiaId === "aritmetica" || materiaId === "probabilidad-estadistica" || materiaId === "cinematica-dinamica" || materiaId === "electromagnetismo" || materiaId === "algoritmos-programacion" || materiaId === "termodinamica" || materiaId === "dominio-espanol" || materiaId === "espanol-ingles" || materiaId === "razonamiento-matematico" || !materiaId) && (
               <>
                 <circle cx="42" cy="48" r="20" stroke="#123850" strokeOpacity="0.32" strokeWidth="2.4" strokeDasharray="4 4" />
                 <polygon points="68,18 54,48 66,48 62,76 82,42 69,42" fill="#D69A3F" fillOpacity="0.35" stroke="#123850" strokeOpacity="0.35" strokeWidth="2.2" strokeLinejoin="round" />

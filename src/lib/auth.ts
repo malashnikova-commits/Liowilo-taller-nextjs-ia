@@ -1,6 +1,15 @@
 "use client";
 
 import type { MateriaId, NivelBloque } from "@/lib/curriculum/types";
+import type { AchievementProgressState } from "@/lib/economia/logrosMisiones";
+import {
+  calcularNivelDesdeXPInicial,
+  crearEstadisticasDesdeCero,
+  xpRequeridoNivel,
+  type ActiveBooster,
+  type EstadisticasGamificacion,
+  type SubjectProgressResumen,
+} from "@/lib/economia/motorEconomia";
 import {
   crearDinamicasDesdeCero,
   type EstadoDinamicasUsuario,
@@ -36,6 +45,17 @@ export interface EntregaAlumno {
 export interface ProgresoUsuario {
   userId: string;
   xp: number;
+  level?: number;
+  currentXP?: number;
+  xpToNextLevel?: number;
+  pumaPesos?: number;
+  garritasCristal?: number;
+  unlockedAvatars?: string[];
+  activeAvatarId?: string;
+  activeBoosters?: ActiveBooster[];
+  subjectsProgress?: Partial<Record<MateriaId, SubjectProgressResumen>>;
+  achievements?: AchievementProgressState[];
+  estadisticasGamificacion?: EstadisticasGamificacion;
   anguloGrados: number;
   nodosCompletados: string[];
   apuntes: string;
@@ -144,6 +164,17 @@ export function crearProgresoDesdeCero(userId: string): ProgresoUsuario {
   return {
     userId,
     xp: 0,
+    level: 1,
+    currentXP: 0,
+    xpToNextLevel: xpRequeridoNivel(1),
+    pumaPesos: 0,
+    garritasCristal: 0,
+    unlockedAvatars: ["puma-ingeniero"],
+    activeAvatarId: "puma-ingeniero",
+    activeBoosters: [],
+    subjectsProgress: {},
+    achievements: [],
+    estadisticasGamificacion: crearEstadisticasDesdeCero(),
     anguloGrados: 0,
     nodosCompletados: [],
     apuntes: "",
@@ -157,8 +188,46 @@ export function crearProgresoDesdeCero(userId: string): ProgresoUsuario {
 }
 
 export function asegurarProgresoUniversitario(progreso: ProgresoUsuario): ProgresoUsuario {
+  const nivelCalculado =
+    typeof progreso.level === "number" && progreso.level >= 1
+      ? {
+          level: Math.min(9999, Math.max(1, Math.floor(progreso.level))),
+          currentXP: Math.max(0, Math.floor(progreso.currentXP ?? 0)),
+          xpToNextLevel: xpRequeridoNivel(progreso.level),
+        }
+      : calcularNivelDesdeXPInicial(progreso.xp || 0);
+
+  const unlockedAvatars =
+    progreso.unlockedAvatars && progreso.unlockedAvatars.length > 0
+      ? progreso.unlockedAvatars
+      : ["puma-ingeniero"];
+
+  const activeAvatarId =
+    progreso.activeAvatarId && unlockedAvatars.includes(progreso.activeAvatarId)
+      ? progreso.activeAvatarId
+      : unlockedAvatars[0];
+
   return {
     ...progreso,
+    level: nivelCalculado.level,
+    currentXP: nivelCalculado.currentXP,
+    xpToNextLevel: nivelCalculado.xpToNextLevel,
+    pumaPesos: Math.max(0, Math.floor(progreso.pumaPesos ?? 0)),
+    garritasCristal: Math.max(0, Math.floor(progreso.garritasCristal ?? 0)),
+    unlockedAvatars,
+    activeAvatarId,
+    activeBoosters: progreso.activeBoosters ?? [],
+    subjectsProgress: progreso.subjectsProgress ?? {},
+    achievements: progreso.achievements ?? [],
+    estadisticasGamificacion: {
+      ...crearEstadisticasDesdeCero(),
+      ...(progreso.estadisticasGamificacion ?? {}),
+      bloquesPerfectosPremiados: {
+        ...(progreso.estadisticasGamificacion?.bloquesPerfectosPremiados ?? {}),
+      },
+      cosmeticosDesbloqueados:
+        progreso.estadisticasGamificacion?.cosmeticosDesbloqueados ?? [],
+    },
     nodosUniversitarios: progreso.nodosUniversitarios ?? {},
     dinamicas: progreso.dinamicas ?? crearDinamicasDesdeCero(),
     ultimaMateriaId: progreso.ultimaMateriaId ?? "aritmetica",
