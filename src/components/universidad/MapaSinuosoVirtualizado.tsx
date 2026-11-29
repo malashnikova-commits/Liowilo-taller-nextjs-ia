@@ -1,17 +1,15 @@
 "use client";
 
+import { NodeMapCanvas } from "@/components/gamification/NodeMapCanvas";
 import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
 import {
-  construirIdNodo,
   generarSectorNodos,
   type DescriptorNodo,
 } from "@/lib/curriculum/generadorNodos";
 import type { BloqueCurricular, ConfigCurricularTutor, MateriaId } from "@/lib/curriculum/types";
-import { calcularOffsetZigZag } from "@/lib/progreso/dinamicas";
 import {
-  nodoTieneModoDificilDisponible,
   resumirMedallasTema,
   type MapaProgresoNodos,
 } from "@/lib/progreso/reglasMedallas";
@@ -179,104 +177,14 @@ export function MapaSinuosoVirtualizado({
         </div>
       </div>
 
-      {/* Camino sinuoso zig-zag */}
+      {/* Camino sinuoso zig-zag 2.5D */}
       <div className="flex flex-col items-center gap-1 py-2">
-        {sector.nodosVentana.map((nodo, idx) => {
-          const reg = mapaNodos[nodo.id];
-          const medallas = reg?.medallas ?? 0;
-          const completado = medallas > 0;
-          const dificilListo = nodoTieneModoDificilDisponible(reg, bloqueDificilDesbloqueado);
-
-          const previoId =
-            nodo.indiceLocalTema > 1
-              ? construirIdNodo(
-                  materiaId,
-                  bloque.id,
-                  sector.temaActivo.id,
-                  nodo.indiceLocalTema - 2
-                )
-              : null;
-          const previoHecho = previoId ? (mapaNodos[previoId]?.medallas ?? 0) > 0 : true;
-          const disponible = completado || previoHecho;
-          const offsetX = calcularOffsetZigZag(idx);
-
-          const iconoArco =
-            nodo.arco === "boss"
-              ? "corona"
-              : nodo.arco === "puente"
-                ? "puente"
-                : nodo.arco === "condicion"
-                  ? "reloj"
-                  : nodo.arco === "taller"
-                    ? "herramienta"
-                    : "semilla";
-
-          return (
-            <div key={nodo.id} className="flex w-full max-w-md flex-col items-center">
-              <div
-                className="flex flex-col items-center"
-                style={{ transform: `translateX(${offsetX}px)` }}
-              >
-                <button
-                  type="button"
-                  disabled={!disponible}
-                  onClick={() => {
-                    playPop();
-                    onAbrirNodo(nodo);
-                  }}
-                  aria-label={`${nodo.etiquetaCompleta} (${medallas}/3 medallas)`}
-                  className={`relative flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-full border-[3px] border-[#123850] font-mono text-sm font-black shadow-[0_4px_0_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                    completado
-                      ? "bg-[#D69A3F] text-[#123850]"
-                      : disponible
-                        ? "bg-[#FEFEFA] text-[#123850] ring-4 ring-[#D69A3F]"
-                        : "border-dashed bg-[#FEFEFA] text-[#123850]/70"
-                  }`}
-                >
-                  <IconoDoodle nombre={disponible ? iconoArco : "candado"} size={18} />
-                  <span className="mt-0.5 text-[10px] leading-none">#{nodo.indiceGlobalBloque}</span>
-
-                  {dificilListo && (
-                    <span
-                      title="Modo Difícil habilitado"
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#123850] bg-[#FEFEFA]"
-                    >
-                      <IconoDoodle nombre={reg?.medallaDificil ? "rayo" : "estrella"} size={11} />
-                    </span>
-                  )}
-                </button>
-
-                {/* Estrellas 0–3 vectoriales */}
-                <div className="mt-1 flex items-center gap-0.5">
-                  {[1, 2, 3].map((n) => (
-                    <span key={n} className={medallas >= n ? "opacity-100" : "opacity-25"}>
-                      <IconoDoodle nombre="estrella" size={12} />
-                    </span>
-                  ))}
-                </div>
-
-                {/* Nombre dinámico obligatorio */}
-                <p className="mt-0.5 max-w-[240px] text-center text-xs font-black leading-tight text-[#123850]">
-                  {nodo.etiquetaCompleta}
-                </p>
-              </div>
-
-              {idx < sector.nodosVentana.length - 1 && (
-                <svg className="my-0.5 h-6 w-8" viewBox="0 0 32 24" fill="none" aria-hidden="true">
-                  <line
-                    x1="16"
-                    y1="0"
-                    x2="16"
-                    y2="24"
-                    stroke={completado ? "#D69A3F" : "#123850"}
-                    strokeWidth="2.5"
-                    strokeDasharray="4 4"
-                  />
-                </svg>
-              )}
-            </div>
-          );
-        })}
+        <NodeMapCanvas
+          nodos={sector.nodosVentana}
+          mapaNodos={mapaNodos}
+          bloqueDificilDesbloqueado={bloqueDificilDesbloqueado}
+          onAbrirNodo={onAbrirNodo}
+        />
 
         {/* Cofre de hito al cerrar el tema */}
         {sector.offsetVentana + sector.nodosVentana.length >= sector.totalNodosTema && (

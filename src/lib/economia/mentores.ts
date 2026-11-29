@@ -212,6 +212,26 @@ export const PUMA_INGENIERO_BASE: AvatarMentorConfig = {
   },
 };
 
+export const PUMA_INGENIERA_BASE: AvatarMentorConfig = {
+  ...PUMA_INGENIERO_BASE,
+  id: "puma-ingeniera",
+  nombre: "Puma Ingeniera",
+  femenino: true,
+  materiaDominanteId: "razonamiento-matematico",
+  materiasAfines: ["razonamiento-matematico", "aritmetica"],
+  fichaReferencia: {
+    ...PUMA_INGENIERO_BASE.fichaReferencia,
+    rolEnPlataforma: "Avatar inicial gratuito (+25% XP en práctica especial de Razonamiento).",
+  },
+};
+
+const MENTORES_ESPECIALES_25D: AvatarMentorConfig[] = [
+  construirMentorDesdeTupla([139, "noether", "Emmy Noether", "1882–1935", 6, "algebra", "Teorema de Noether conectando simetrías continuas con leyes de conservación y álgebra abstracta.", true]),
+  construirMentorDesdeTupla([140, "einstein", "Albert Einstein", "1879–1955", 6, "cinematica-dinamica", "Teoría de la relatividad especial y general, efecto fotoeléctrico y equivalencia masa-energía."]),
+  construirMentorDesdeTupla([141, "nikola-tesla", "Nikola Tesla", "1856–1943", 5, "electromagnetismo", "Corriente alterna polifásica, motor de inducción y bobinas resonantes de alta frecuencia."]),
+  construirMentorDesdeTupla([142, "feynman", "Richard Feynman", "1918–1988", 6, "termodinamica", "Electrodinámica cuántica, integrales de camino y diagramas de Feynman."]),
+].map((m) => ({ ...m, numero: 0 }));
+
 export const CATALOGO_138_PERSONAJES: AvatarMentorConfig[] = [
   ...PERSONAJES_1_A_72,
   ...PERSONAJES_73_A_138,
@@ -219,7 +239,9 @@ export const CATALOGO_138_PERSONAJES: AvatarMentorConfig[] = [
 
 export const CATALOGO_MENTORES: AvatarMentorConfig[] = [
   PUMA_INGENIERO_BASE,
+  PUMA_INGENIERA_BASE,
   ...CATALOGO_138_PERSONAJES,
+  ...MENTORES_ESPECIALES_25D,
 ];
 
 const MAPA_MENTORES_POR_ID = new Map<string, AvatarMentorConfig>(

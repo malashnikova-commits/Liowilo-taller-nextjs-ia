@@ -19,6 +19,8 @@ import {
   obtenerCompaneroFundamentalMateria,
   obtenerConsejoContextualMentor,
 } from "@/lib/economia/mentores";
+import { useGameFeedback } from "@/hooks/useGameFeedback";
+import { SoundManager } from "@/lib/SoundManager";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 
 interface ReproductorNodoProps {
@@ -87,6 +89,10 @@ export function ReproductorNodo({
 
   const limiteSegundos =
     modo === "dificil" ? nodo.segundosLimiteDificil : nodo.segundosLimiteNormal;
+
+  const { triggerReward, triggerConfetti, triggerMentorToast } = useGameFeedback();
+  const [rachaLocal, setRachaLocal] = useState(0);
+  const [sacudirError, setSacudirError] = useState(false);
 
   const [pasoIdx, setPasoIdx] = useState(0);
   const [aciertos, setAciertos] = useState(0);
@@ -161,8 +167,12 @@ export function ReproductorNodo({
         arco: nodo.arco,
         esCofreCierreTema: nodo.esCofreCierreTema,
       });
-      if (res.aprobado) playChime();
-      else playToggle(false);
+      if (res.aprobado) {
+        playChime();
+        triggerConfetti();
+      } else {
+        SoundManager.playWrongThud();
+      }
       const duracionSegundos = Math.max(1, limiteSegundos - segundosRestantes);
       setResultadoFinal(res);
       onCompletarIntento(res, nodo, falladosLista, dominadosLista, duracionSegundos);
@@ -195,14 +205,34 @@ export function ReproductorNodo({
     }
 
     if (esCorrecta) {
-      playPop();
+      const sigRacha = rachaLocal + 1;
+      setRachaLocal(sigRacha);
+      SoundManager.playCorrectArpeggio(sigRacha - 1);
+      triggerReward({ xp: 2, coins: 3 });
+      if (sigRacha >= 2) {
+        triggerMentorToast({
+          mentorId: guiaMentor.mentor.id,
+          nombre: guiaMentor.mentor.nombre,
+          mensaje: `¡Racha de ${sigRacha} aciertos seguidos! Sigue así.`,
+          emocion: "happy",
+        });
+      }
       setFeedbackPaso("Correcto · +2 XP · +3 Puma Pesos");
       onAciertoInmediato?.();
       window.setTimeout(() => {
         avanzarTrasPregunta(sigAciertos, sigErrores, sigFallados, sigDominados);
       }, 450);
     } else {
-      playToggle(false);
+      setRachaLocal(0);
+      setSacudirError(true);
+      window.setTimeout(() => setSacudirError(false), 420);
+      SoundManager.playWrongThud();
+      triggerMentorToast({
+        mentorId: guiaMentor.mentor.id,
+        nombre: guiaMentor.mentor.nombre,
+        mensaje: preguntaActual?.pista || guiaMentor.consejo,
+        emocion: "thinking",
+      });
       setFeedbackPaso("Revisa la solución paso a paso");
       const pasos =
         preguntaActual?.explicacionPasoAPaso && preguntaActual.explicacionPasoAPaso.length > 0
@@ -455,7 +485,16 @@ export function ReproductorNodo({
                 [1, 2, 3].map((n) => (
                   <span
                     key={n}
-                    className={resultadoFinal.medallasGanadas >= n ? "opacity-100" : "opacity-25"}
+                    className={
+                      resultadoFinal.medallasGanadas >= n
+                        ? "estrella-impacto opacity-100"
+                        : "opacity-25"
+                    }
+                    style={
+                      resultadoFinal.medallasGanadas >= n
+                        ? { animationDelay: `${(n - 1) * 110}ms` }
+                        : undefined
+                    }
                   >
                     <IconoDoodle nombre="estrella" size={20} />
                   </span>
@@ -530,8 +569,14 @@ export function ReproductorNodo({
           </div>
         </div>
       ) : preguntaActual ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border-2 border-[#123850] bg-[#FEFEFA] p-4">
+        <div className={`space-y-4 ${sacudirError ? "sacudida-error" : ""}`}>
+          <div
+            className={`rounded-2xl border-2 p-4 transition-colors duration-200 ${
+              sacudirError
+                ? "border-[#E05347] bg-[#E05347]/10"
+                : "border-[#123850] bg-[#FEFEFA]"
+            }`}
+          >
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <span className="rounded border border-[#123850]/40 bg-[#D69A3F]/20 px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#123850]">
                 {preguntaActual.origenRepeticion === "concepto_debil"

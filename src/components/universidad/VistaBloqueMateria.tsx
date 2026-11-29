@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PageTransitionWrapper } from "@/components/gamification/PageTransitionWrapper";
 import {
   AvatarIlustrado,
   EmblemaMateria,
   IconoDoodle,
   InsigniaBloque,
 } from "@/components/sketch/IlustracionesDoodle";
+import { ASSETS_GAMIFICATION } from "@/lib/assetsManifest";
 import { obtenerCompaneroFundamentalMateria } from "@/lib/economia/mentores";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
@@ -303,9 +305,14 @@ export function VistaBloqueMateria({
                   : "bg-[#FEFEFA] text-[#123850]"
               }`}
             >
-              <IconoDoodle
-                nombre={dinamicas.modoPracticaInfinita ? "infinito" : "corazon"}
-                size={13}
+              <img
+                src={
+                  dinamicas.modoPracticaInfinita
+                    ? ASSETS_GAMIFICATION.economia.heartInfinite
+                    : ASSETS_GAMIFICATION.economia.heartEnergy
+                }
+                alt=""
+                className="h-4 w-4 object-contain"
               />
               <span>
                 {dinamicas.modoPracticaInfinita
@@ -416,46 +423,50 @@ export function VistaBloqueMateria({
 
       {/* Foco único: Reproductor de Nodo O Mapa Sinuoso Virtualizado */}
       {nodoAbierto ? (
-        <ReproductorNodo
-          nodo={nodoAbierto}
-          progresoNodo={mapaNodos[nodoAbierto.id]}
-          bloqueDificilDesbloqueado={resumenBloque.bloqueDificilDesbloqueado}
-          modoInicial={modoBloque}
-          configTutor={configTutor}
-          vidasRestantes={dinamicas.vidas}
-          modoPracticaInfinita={dinamicas.modoPracticaInfinita}
-          weakConcepts={dinamicas.weakConcepts ?? []}
-          avatarId={avatarId}
-          pistasGratis={pistasGratis}
-          onUsarValePista={onUsarValePista}
-          onAciertoInmediato={onAciertoInmediato}
-          onCerrar={() => setNodoAbierto(null)}
-          onCompletarIntento={onCompletarIntento}
-          onIrPuenteMateria={(dest) => {
-            setNodoAbierto(null);
-            onCambiarMateria(dest);
-          }}
-          onIrSiguienteNodo={abrirSiguienteDesdeReproductor}
-        />
+        <PageTransitionWrapper transitionKey={nodoAbierto.id} mode="iris">
+          <ReproductorNodo
+            nodo={nodoAbierto}
+            progresoNodo={mapaNodos[nodoAbierto.id]}
+            bloqueDificilDesbloqueado={resumenBloque.bloqueDificilDesbloqueado}
+            modoInicial={modoBloque}
+            configTutor={configTutor}
+            vidasRestantes={dinamicas.vidas}
+            modoPracticaInfinita={dinamicas.modoPracticaInfinita}
+            weakConcepts={dinamicas.weakConcepts ?? []}
+            avatarId={avatarId}
+            pistasGratis={pistasGratis}
+            onUsarValePista={onUsarValePista}
+            onAciertoInmediato={onAciertoInmediato}
+            onCerrar={() => setNodoAbierto(null)}
+            onCompletarIntento={onCompletarIntento}
+            onIrPuenteMateria={(dest) => {
+              setNodoAbierto(null);
+              onCambiarMateria(dest);
+            }}
+            onIrSiguienteNodo={abrirSiguienteDesdeReproductor}
+          />
+        </PageTransitionWrapper>
       ) : (
-        <MapaSinuosoVirtualizado
-          materiaId={materiaId}
-          bloque={bloque}
-          indiceTemaActivo={indiceTemaActivo}
-          offsetVentana={offsetVentana}
-          mapaNodos={mapaNodos}
-          configTutor={configTutor}
-          bloqueDificilDesbloqueado={resumenBloque.bloqueDificilDesbloqueado}
-          cofresReclamados={dinamicas.cofresReclamados}
-          onCambiarTema={(idx) => {
-            setIndiceTemaActivo(idx);
-            setOffsetVentana(0);
-          }}
-          onCambiarVentana={setOffsetVentana}
-          onIrNodoActual={() => irANodoActual(false)}
-          onAbrirNodo={setNodoAbierto}
-          onReclamarCofre={onReclamarCofre}
-        />
+        <PageTransitionWrapper transitionKey={`${materiaId}-${nivelBloque}`} mode="slide">
+          <MapaSinuosoVirtualizado
+            materiaId={materiaId}
+            bloque={bloque}
+            indiceTemaActivo={indiceTemaActivo}
+            offsetVentana={offsetVentana}
+            mapaNodos={mapaNodos}
+            configTutor={configTutor}
+            bloqueDificilDesbloqueado={resumenBloque.bloqueDificilDesbloqueado}
+            cofresReclamados={dinamicas.cofresReclamados}
+            onCambiarTema={(idx) => {
+              setIndiceTemaActivo(idx);
+              setOffsetVentana(0);
+            }}
+            onCambiarVentana={setOffsetVentana}
+            onIrNodoActual={() => irANodoActual(false)}
+            onAbrirNodo={setNodoAbierto}
+            onReclamarCofre={onReclamarCofre}
+          />
+        </PageTransitionWrapper>
       )}
 
       {/* Paneles secundarios contraídos por defecto */}

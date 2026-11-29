@@ -96,6 +96,143 @@ body {
   animation: doodleBrillar 3.5s ease-in-out infinite;
 }
 
+@keyframes nodoLatido {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(214, 154, 63, 0.55), 0 4px 0 #123850;
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 10px rgba(214, 154, 63, 0), 0 6px 0 #123850;
+  }
+}
+
+@keyframes sacudidaError {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(8px);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes cortinaIrisEntrada {
+  0% {
+    clip-path: circle(0% at 50% 50%);
+    transform: scale(0.94);
+    opacity: 0.7;
+  }
+  100% {
+    clip-path: circle(150% at 50% 50%);
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes transicionMateriaElastica {
+  0% {
+    transform: translateX(22px) scale(0.98);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes hudContadorRebote {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.24);
+  }
+  75% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rayosSolGiro {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes estrellaImpacto {
+  0% {
+    transform: scale(1.6) rotate(-12deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(0.92) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes bannerReboteSuperior {
+  0% {
+    transform: translateY(-36px) scale(0.95);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.nodo-activo-latido {
+  animation: nodoLatido 2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.sacudida-error {
+  animation: sacudidaError 0.38s ease-in-out;
+}
+
+.cortina-iris-entrada {
+  animation: cortinaIrisEntrada 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.transicion-materia-elastica {
+  animation: transicionMateriaElastica 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.hud-contador-rebote {
+  animation: hudContadorRebote 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rayos-sol-giro {
+  animation: rayosSolGiro 16s linear infinite;
+}
+
+.estrella-impacto {
+  animation: estrellaImpacto 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.banner-rebote-superior {
+  animation: bannerReboteSuperior 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 :focus-visible {
   outline: 2px solid #D69A3F;
   outline-offset: 2px;

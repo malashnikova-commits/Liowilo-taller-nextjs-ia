@@ -33,7 +33,11 @@ import {
   type MateriaId,
   type NivelBloque,
 } from "@/lib/curriculum/types";
+import { DailyMissionFloatingPill } from "@/components/gamification/MentorDialogToast";
+import { PageTransitionWrapper } from "@/components/gamification/PageTransitionWrapper";
+import { useGameFeedback } from "@/hooks/useGameFeedback";
 import {
+  CATALOGO_LOGROS_MISIONES,
   evaluarYActualizarLogros,
   obtenerClaveSemanaISO,
   reclamarLogro,
@@ -91,6 +95,7 @@ type TabPlataforma = "campus" | "mentores" | "logros" | "aula" | "muro";
 
 export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   const { usuario, setEstadoGuardado, setHudGamificacion } = useAuth();
+  const { triggerReward, triggerLevelUp, triggerAchievementBanner } = useGameFeedback();
 
   const [tab, setTab] = useState<TabPlataforma>("campus");
   const [progreso, setProgreso] = useState<ProgresoUsuario | null>(null);
@@ -547,6 +552,41 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         );
       }
 
+      if (resultado.aprobado) {
+        triggerReward({
+          xp: xpEfectivo,
+          coins: pumaGanados,
+          crystals: garritasPorBloque,
+        });
+      }
+      if (progNivel.nivelesSubidos > 0) {
+        triggerLevelUp({
+          level: progNivel.level,
+          crystals: progNivel.garritasGanadasPorNivel,
+        });
+      }
+
+      const prevCompletados = new Set(
+        (actual.achievements ?? []).filter((a) => a.completed).map((a) => a.id)
+      );
+      const recienLogrado = achievements.find(
+        (a) => a.completed && !a.claimed && !prevCompletados.has(a.id)
+      );
+      if (recienLogrado) {
+        const def = CATALOGO_LOGROS_MISIONES.find((d) => d.id === recienLogrado.id);
+        if (def) {
+          triggerAchievementBanner(
+            {
+              id: def.id,
+              titulo: def.titulo,
+              recompensaPumaPesos: def.recompensaPumaPesos,
+              recompensaGarritas: def.recompensaGarritas,
+            },
+            () => manejarReclamarLogro(def.id)
+          );
+        }
+      }
+
       const completadosLista =
         resultado.aprobado && !actual.nodosCompletados.includes(nodo.id)
           ? [...actual.nodosCompletados, nodo.id]
@@ -659,6 +699,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         updatedAt: new Date().toISOString(),
       });
       setToastCelebracion(res.mensaje);
+      triggerReward({
+        coins: res.recompensaPumaPesos,
+        crystals: res.recompensaGarritas,
+      });
     }
     return { ok: res.ok, mensaje: res.mensaje };
   };
@@ -917,6 +961,19 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         ))}
       </nav>
 
+      <DailyMissionFloatingPill
+        nodosHoy={progreso.estadisticasGamificacion?.nodosCompletadosHoy ?? 0}
+        multiplicadorActivo={limpiarBoostersExpirados(progreso.activeBoosters ?? [], Date.now()).reduce(
+          (max, b) => Math.max(max, b.multiplicador),
+          1
+        )}
+        rachaDias={dinamicasUni.rachaDias}
+        onIrLogros={() => {
+          setPracticaMentorActiva(null);
+          setTab("logros");
+        }}
+      />
+
       {practicaMentorActiva && (
         <div className="relative z-10">
           <ReproductorNodo
@@ -945,31 +1002,35 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       )}
 
       {tab === "mentores" && !practicaMentorActiva && (
-        <div className="relative z-10">
-          <PanelMentoresTienda
-            pumaPesos={progreso.pumaPesos ?? 0}
-            garritasCristal={progreso.garritasCristal ?? 0}
-            unlockedAvatars={progreso.unlockedAvatars ?? ["puma-ingeniero"]}
-            activeAvatarId={progreso.activeAvatarId ?? "puma-ingeniero"}
-            activeBoosters={progreso.activeBoosters ?? []}
-            pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
-            onComprarItem={manejarCompraTienda}
-            onDesbloquearMentor={manejarDesbloquearMentor}
-            onEquiparMentor={manejarEquiparMentor}
-            onIniciarPracticaMentor={(mentorId) => {
-              setPracticaMentorActiva(construirPracticaEspecialMentor(mentorId, configTutor));
-            }}
-          />
-        </div>
+        <PageTransitionWrapper transitionKey="tab-mentores" mode="slide">
+          <div className="relative z-10">
+            <PanelMentoresTienda
+              pumaPesos={progreso.pumaPesos ?? 0}
+              garritasCristal={progreso.garritasCristal ?? 0}
+              unlockedAvatars={progreso.unlockedAvatars ?? ["puma-ingeniero"]}
+              activeAvatarId={progreso.activeAvatarId ?? "puma-ingeniero"}
+              activeBoosters={progreso.activeBoosters ?? []}
+              pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
+              onComprarItem={manejarCompraTienda}
+              onDesbloquearMentor={manejarDesbloquearMentor}
+              onEquiparMentor={manejarEquiparMentor}
+              onIniciarPracticaMentor={(mentorId) => {
+                setPracticaMentorActiva(construirPracticaEspecialMentor(mentorId, configTutor));
+              }}
+            />
+          </div>
+        </PageTransitionWrapper>
       )}
 
       {tab === "logros" && !practicaMentorActiva && (
-        <div className="relative z-10">
-          <PanelLogrosMisiones
-            achievements={progreso.achievements ?? []}
-            onReclamarLogro={manejarReclamarLogro}
-          />
-        </div>
+        <PageTransitionWrapper transitionKey="tab-logros" mode="slide">
+          <div className="relative z-10">
+            <PanelLogrosMisiones
+              achievements={progreso.achievements ?? []}
+              onReclamarLogro={manejarReclamarLogro}
+            />
+          </div>
+        </PageTransitionWrapper>
       )}
 
       {/* FOCO 1: AULA Y TRABAJOS */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { obtenerSpriteMentor25D } from "@/lib/assetsManifest";
 import type { MateriaId, NivelBloque } from "@/lib/curriculum/types";
 import { esIdMentorRegistrado, obtenerMentor } from "@/lib/economia/mentores";
 import { RetratoPersonajeSVG } from "./RetratosPersonajesSVG";
@@ -67,6 +68,24 @@ export function AvatarIlustrado({
   alt?: string;
   className?: string;
 }) {
+  const sprite25D = obtenerSpriteMentor25D(avatar);
+  if (sprite25D) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#123850] bg-[#FEFEFA] shadow-[2px_2px_0px_#123850] ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <img
+          src={sprite25D}
+          alt={alt}
+          width={size}
+          height={size}
+          className="h-full w-full object-contain"
+        />
+      </span>
+    );
+  }
+
   if (avatar && esIdMentorRegistrado(avatar)) {
     return (
       <span

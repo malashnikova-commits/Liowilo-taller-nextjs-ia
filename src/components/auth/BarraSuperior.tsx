@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CompartirEnlace } from "@/components/sketch/CompartirEnlace";
-import { AvatarIlustrado, IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
+import { AvatarIlustrado } from "@/components/sketch/IlustracionesDoodle";
 import { SoundControl } from "@/components/sketch/SoundControl";
+import { useGameFeedback } from "@/hooks/useGameFeedback";
+import { ASSETS_GAMIFICATION } from "@/lib/assetsManifest";
 import { obtenerMentor } from "@/lib/economia/mentores";
 import { playToggle } from "@/lib/sonidosGlobal";
 
@@ -12,6 +14,7 @@ const NOMBRE_APP = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "~/plataforma-aul
 
 export function BarraSuperior() {
   const { usuario, hidratado, estadoGuardado, hudGamificacion, cerrarSesion } = useAuth();
+  const { hudPulses } = useGameFeedback();
   const xpPct =
     hudGamificacion && hudGamificacion.xpToNextLevel > 0
       ? Math.min(100, Math.round((hudGamificacion.currentXP / hudGamificacion.xpToNextLevel) * 100))
@@ -44,7 +47,11 @@ export function BarraSuperior() {
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Nivel + Barra XP */}
               <div
-                className="flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 shadow-[2px_2px_0px_#123850]"
+                id="hud-xp-target"
+                key={`xp-${hudPulses.xp}`}
+                className={`flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 shadow-[2px_2px_0px_#123850] ${
+                  hudPulses.xp > 0 ? "hud-contador-rebote" : ""
+                }`}
                 title={`${hudGamificacion.currentXP}/${hudGamificacion.xpToNextLevel} XP para el siguiente nivel`}
               >
                 <span className="font-mono text-[11px] font-black text-[#123850]">
@@ -63,34 +70,62 @@ export function BarraSuperior() {
 
               {/* Puma Pesos */}
               <span
+                id="hud-coins-target"
+                key={`coins-${hudPulses.coins}`}
                 title="Saldo de Puma Pesos"
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/25 px-2.5 py-1 font-mono text-xs font-black text-[#123850]"
+                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/25 px-2.5 py-1 font-mono text-xs font-black text-[#123850] ${
+                  hudPulses.coins > 0 ? "hud-contador-rebote" : ""
+                }`}
               >
-                <IconoDoodle nombre="puma-peso" size={14} />
+                <img
+                  src={ASSETS_GAMIFICATION.economia.coinPumaPeso}
+                  alt=""
+                  className="h-4 w-4 object-contain"
+                />
                 <span>{hudGamificacion.pumaPesos}</span>
               </span>
 
               {/* Garritas de Cristal */}
               <span
+                id="hud-crystals-target"
+                key={`crystals-${hudPulses.crystals}`}
                 title="Saldo de Garritas de Cristal"
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850]"
+                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850] ${
+                  hudPulses.crystals > 0 ? "hud-contador-rebote" : ""
+                }`}
               >
-                <IconoDoodle nombre="garrita-cristal" size={14} />
+                <img
+                  src={ASSETS_GAMIFICATION.economia.gemGarritaCristal}
+                  alt=""
+                  className="h-4 w-4 object-contain"
+                />
                 <span>{hudGamificacion.garritasCristal}</span>
               </span>
 
               {/* Racha Diaria */}
               <span
-                title="Racha diaria"
+                title={hudGamificacion.rachaDias > 0 ? "Racha diaria activa" : "Racha en espera"}
                 className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2 py-1 font-mono text-xs font-black text-[#123850]"
               >
-                <IconoDoodle nombre="flama" size={13} />
+                <img
+                  src={
+                    hudGamificacion.rachaDias > 0
+                      ? ASSETS_GAMIFICATION.economia.streakFire
+                      : ASSETS_GAMIFICATION.economia.streakFrozen
+                  }
+                  alt=""
+                  className="h-4 w-4 object-contain"
+                />
                 <span>{hudGamificacion.rachaDias}d</span>
               </span>
 
               {hudGamificacion.multiplicadorActivo > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-2 py-1 font-mono text-[10px] font-black text-[#123850]">
-                  <IconoDoodle nombre="rayo" size={12} />
+                  <img
+                    src={ASSETS_GAMIFICATION.economia.xpBooster}
+                    alt=""
+                    className="h-4 w-4 object-contain"
+                  />
                   <span>{hudGamificacion.multiplicadorActivo}x XP</span>
                 </span>
               )}
