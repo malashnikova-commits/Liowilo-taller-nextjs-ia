@@ -13,7 +13,15 @@ import { playToggle } from "@/lib/sonidosGlobal";
 const NOMBRE_APP = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "~/plataforma-aula";
 
 export function BarraSuperior() {
-  const { usuario, hidratado, estadoGuardado, hudGamificacion, cerrarSesion } = useAuth();
+  const {
+    usuario,
+    hidratado,
+    estadoGuardado,
+    hudGamificacion,
+    cerrarSesion,
+    abrirPantallaAcceso,
+  } = useAuth();
+  const esExplorador = usuario?.userId === "usr-explorador-52";
   const { hudPulses } = useGameFeedback();
   const xpPct =
     hudGamificacion && hudGamificacion.xpToNextLevel > 0
@@ -156,16 +164,29 @@ export function BarraSuperior() {
                 </span>
               </span>
 
-              <button
-                type="button"
-                onClick={() => {
-                  playToggle(false);
-                  void cerrarSesion();
-                }}
-                className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#123850] px-3 py-1 font-mono text-xs font-black text-[#FEFEFA] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-              >
-                Salir
-              </button>
+              {esExplorador ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playToggle(true);
+                    abrirPantallaAcceso();
+                  }}
+                  className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                >
+                  Iniciar sesión (Tutor / Alumno)
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playToggle(false);
+                    void cerrarSesion();
+                  }}
+                  className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#123850] px-3 py-1 font-mono text-xs font-black text-[#FEFEFA] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                >
+                  Cambiar / Salir
+                </button>
+              )}
             </>
           )}
 

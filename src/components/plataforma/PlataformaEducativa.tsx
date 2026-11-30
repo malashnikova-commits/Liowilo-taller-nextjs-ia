@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { DialCirculoUnitario } from "@/components/evaluacion/DialCirculoUnitario";
+import { CurriculumDAG } from "@/components/fields/CurriculumDAG";
+import { Hub52Campos } from "@/components/fields/Hub52Campos";
 import { MuroInteractivo } from "@/components/MuroInteractivo";
 import { FondoTematico } from "@/components/sketch/FondoTematico";
 import {
@@ -13,11 +16,9 @@ import {
 } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
 import { UnitCircleBadge } from "@/components/sketch/UnitCircleBadge";
-import { HubMaterias } from "@/components/universidad/HubMaterias";
 import { PanelLogrosMisiones } from "@/components/universidad/PanelLogrosMisiones";
 import { PanelMentoresTienda } from "@/components/universidad/PanelMentoresTienda";
 import { ReproductorNodo } from "@/components/universidad/ReproductorNodo";
-import { VistaBloqueMateria } from "@/components/universidad/VistaBloqueMateria";
 import type { Alumno } from "@/lib/alumno-tipos";
 import {
   asegurarProgresoUniversitario,
@@ -30,9 +31,12 @@ import type { DescriptorNodo } from "@/lib/curriculum/generadorNodos";
 import {
   CONFIG_TUTOR_VACIA,
   type ConfigCurricularTutor,
-  type MateriaId,
   type NivelBloque,
 } from "@/lib/curriculum/types";
+import {
+  homologarProgresoA52Campos,
+  obtenerCampoHomologadoPorMateria,
+} from "@/lib/fields/homologacion";
 import { DailyMissionFloatingPill } from "@/components/gamification/MentorDialogToast";
 import { PageTransitionWrapper } from "@/components/gamification/PageTransitionWrapper";
 import { useGameFeedback } from "@/hooks/useGameFeedback";
@@ -72,9 +76,9 @@ import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 import {
   cargarConfigCurricularLocal,
   cargarProgresoLocal,
+  cargarProgresoLocalSincrono,
   exportarRespaldoJSON,
   guardarAdjuntoIDB,
-  guardarConfigCurricularLocal,
   guardarEntregaLocal,
   guardarProgresoLocal,
   guardarRespaldoEnCarpetaDispositivo,
@@ -91,23 +95,42 @@ import {
 } from "@/lib/storage/powershellBridge";
 import { useAutoSave } from "@/lib/storage/useAutoSave";
 
-type TabPlataforma = "campus" | "mentores" | "logros" | "aula" | "muro";
+type TabPlataforma = "mapa" | "dag" | "mentores" | "logros" | "aula" | "muro";
+
+function hidratarProgresoSincrono(userId: string): ProgresoUsuario {
+  const local = cargarProgresoLocalSincrono(userId);
+  const base = asegurarProgresoUniversitario(local ?? crearProgresoDesdeCero(userId));
+  const hoy = new Date().toISOString().slice(0, 10);
+  const cfgActual = cargarConfigCurricularLocal().configTutor;
+  const subjectsProgress = calcularSubjectsProgress(base.nodosUniversitarios ?? {}, cfgActual);
+  const achievements = evaluarYActualizarLogros({
+    actuales: base.achievements ?? [],
+    level: base.level ?? 1,
+    stats: base.estadisticasGamificacion ?? crearEstadisticasDesdeCero(hoy),
+    subjectsProgress,
+    hoyISO: hoy,
+  });
+  return {
+    ...base,
+    fieldsProgress: homologarProgresoA52Campos(base),
+    subjectsProgress,
+    achievements,
+    dinamicas: registrarActividadDiaria(base.dinamicas ?? crearDinamicasDesdeCero(), hoy),
+  };
+}
 
 export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
+  const router = useRouter();
   const { usuario, setEstadoGuardado, setHudGamificacion } = useAuth();
   const { triggerReward, triggerLevelUp, triggerAchievementBanner } = useGameFeedback();
 
-  const [tab, setTab] = useState<TabPlataforma>("campus");
+  const [tab, setTab] = useState<TabPlataforma>("mapa");
   const [progreso, setProgreso] = useState<ProgresoUsuario | null>(null);
   const [practicaMentorActiva, setPracticaMentorActiva] = useState<DescriptorNodo | null>(null);
   const [toastCelebracion, setToastCelebracion] = useState<string | null>(null);
   const [trabajos, setTrabajos] = useState<TrabajoPublicado[]>([]);
   const [entregasGlobales, setEntregasGlobales] = useState<EntregaAlumno[]>([]);
 
-  // Campus universitario 12×6
-  const [materiaSeleccionada, setMateriaSeleccionada] = useState<MateriaId | null>(null);
-  const [bloqueSeleccionado, setBloqueSeleccionado] = useState<NivelBloque>(1);
-  const [abrirDirectoPendiente, setAbrirDirectoPendiente] = useState(false);
   const [configTutor, setConfigTutor] = useState<ConfigCurricularTutor>(CONFIG_TUTOR_VACIA);
   const [tareasPersonalizadas, setTareasPersonalizadas] = useState<TareaSecundariaPersonalizada[]>(
     []
@@ -150,10 +173,17 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     setTareasPersonalizadas(cfg.tareasPersonalizadas);
   }, []);
 
-  // Hidratación desde IndexedDB / localStorage aislada por userId
+  const progresoActivo = useMemo(
+    () => progreso ?? (usuario ? hidratarProgresoSincrono(usuario.userId) : null),
+    [progreso, usuario]
+  );
+
+  // Hidratación síncrona inmediata + sincronización en segundo plano desde IndexedDB
   useEffect(() => {
     if (!usuario) return;
     let cancelado = false;
+
+    setProgreso((prev) => prev ?? hidratarProgresoSincrono(usuario.userId));
 
     const cargar = async () => {
       const [prog, trabs, ents] = await Promise.all([
@@ -176,6 +206,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       });
       setProgreso({
         ...base,
+        fieldsProgress: homologarProgresoA52Campos(base),
         subjectsProgress,
         achievements,
         dinamicas: registrarActividadDiaria(base.dinamicas ?? crearDinamicasDesdeCero(), hoy),
@@ -192,19 +223,19 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   }, [usuario]);
 
   useAutoSave({
-    progreso,
-    habilitado: Boolean(usuario && progreso),
+    progreso: progresoActivo,
+    habilitado: Boolean(usuario && progresoActivo),
     usarBancoPowerShell: usarBancoPS,
     tokenPowerShell: tokenPS,
     onEstadoCambio: setEstadoGuardado,
   });
 
   useEffect(() => {
-    if (!progreso) {
+    if (!progresoActivo) {
       setHudGamificacion(null);
       return;
     }
-    const norm = asegurarProgresoUniversitario(progreso);
+    const norm = asegurarProgresoUniversitario(progresoActivo);
     const ahoraMs = Date.now();
     const vigentes = limpiarBoostersExpirados(norm.activeBoosters ?? [], ahoraMs);
     const mult = vigentes.reduce((max, b) => Math.max(max, b.multiplicador), 1);
@@ -219,13 +250,13 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       multiplicadorActivo: mult,
     });
     void guardarProgresoLocal(norm);
-  }, [progreso, setHudGamificacion]);
+  }, [progresoActivo, setHudGamificacion]);
 
   useEffect(() => {
     return () => setHudGamificacion(null);
   }, [setHudGamificacion]);
 
-  if (!usuario || !progreso) {
+  if (!usuario || !progresoActivo) {
     return null;
   }
 
@@ -378,29 +409,19 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     playChime();
   };
 
-  const nodosUni = progreso.nodosUniversitarios ?? {};
-  const dinamicasUni = progreso.dinamicas ?? crearDinamicasDesdeCero();
-  const totalMedallasGlobales = Object.values(nodosUni).reduce((acc, r) => acc + r.medallas, 0);
-  const totalNodosUniCompletados = Object.values(nodosUni).filter((r) => r.medallas > 0).length;
-
-  const actualizarConfigTutor = (nueva: ConfigCurricularTutor) => {
-    setConfigTutor(nueva);
-    guardarConfigCurricularLocal({
-      configTutor: nueva,
-      tareasPersonalizadas,
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
-  const agregarTareaPersonalizada = (tarea: TareaSecundariaPersonalizada) => {
-    const siguientes = [...tareasPersonalizadas, tarea];
-    setTareasPersonalizadas(siguientes);
-    guardarConfigCurricularLocal({
-      configTutor,
-      tareasPersonalizadas: siguientes,
-      updatedAt: new Date().toISOString(),
-    });
-  };
+  const nodosUni = progresoActivo.nodosUniversitarios ?? {};
+  const dinamicasUni = progresoActivo.dinamicas ?? crearDinamicasDesdeCero();
+  const fieldsProgressActual = useMemo(
+    () => homologarProgresoA52Campos(progresoActivo),
+    [progresoActivo]
+  );
+  const totalMedallasGlobales = Object.values(fieldsProgressActual).reduce(
+    (acc, r) => acc + r.medallas,
+    0
+  );
+  const totalCamposCompletados = Object.values(fieldsProgressActual).filter(
+    (r) => r.medallas > 0
+  ).length;
 
   const manejarAciertoInmediato = () => {
     setProgreso((prev) => {
@@ -618,8 +639,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   };
 
   const manejarCompraTienda = (itemId: ItemTiendaId): { ok: boolean; mensaje: string } => {
-    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
-    const actual = asegurarProgresoUniversitario(progreso);
+    const actual = asegurarProgresoUniversitario(progresoActivo);
     const din = actual.dinamicas ?? crearDinamicasDesdeCero();
     const res = ejecutarCompraTienda({
       itemId,
@@ -646,8 +666,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   };
 
   const manejarDesbloquearMentor = (mentorId: string): { ok: boolean; mensaje: string } => {
-    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
-    const actual = asegurarProgresoUniversitario(progreso);
+    const actual = asegurarProgresoUniversitario(progresoActivo);
     const mentor = obtenerMentor(mentorId);
     const unlocked = actual.unlockedAvatars ?? ["puma-ingeniero"];
     if (unlocked.includes(mentor.id)) {
@@ -682,8 +701,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   };
 
   const manejarReclamarLogro = (achievementId: string): { ok: boolean; mensaje: string } => {
-    if (!progreso) return { ok: false, mensaje: "Sin sesión activa." };
-    const actual = asegurarProgresoUniversitario(progreso);
+    const actual = asegurarProgresoUniversitario(progresoActivo);
     const res = reclamarLogro({
       achievementId,
       achievements: actual.achievements ?? [],
@@ -707,51 +725,15 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     return { ok: res.ok, mensaje: res.mensaje };
   };
 
-  const manejarReclamarCofre = (claveTema: string) => {
-    setProgreso((prev) => {
-      if (!prev) return prev;
-      const actual = asegurarProgresoUniversitario(prev);
-      const res = reclamarCofreTema(actual.dinamicas ?? crearDinamicasDesdeCero(), claveTema);
-      if (!res.reclamadoAhora) return prev;
-      playChime();
-      return {
-        ...actual,
-        xp: actual.xp + res.xpExtra,
-        dinamicas: res.dinamicas,
-        updatedAt: new Date().toISOString(),
-      };
-    });
-  };
-
-  const alternarPracticaInfinita = () => {
-    setProgreso((prev) => {
-      if (!prev) return prev;
-      const actual = asegurarProgresoUniversitario(prev);
-      const din = actual.dinamicas ?? crearDinamicasDesdeCero();
-      return {
-        ...actual,
-        dinamicas: {
-          ...din,
-          modoPracticaInfinita: !din.modoPracticaInfinita,
-        },
-        updatedAt: new Date().toISOString(),
-      };
-    });
-  };
-
   const apartadoFondo =
-    tab === "campus" ? (materiaSeleccionada ? "materia" : "campus") : tab;
-  const logrosParaReclamar = (progreso.achievements ?? []).filter(
+    tab === "mapa" || tab === "dag" ? "campus" : tab;
+  const logrosParaReclamar = (progresoActivo.achievements ?? []).filter(
     (a) => a.completed && !a.claimed
   ).length;
-  const subjectsProgressActual = useMemo(
-    () => calcularSubjectsProgress(nodosUni, configTutor),
-    [nodosUni, configTutor]
-  );
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-6 px-4 py-8 sm:py-10">
-      <FondoTematico apartado={apartadoFondo} materiaId={materiaSeleccionada} />
+      <FondoTematico apartado={apartadoFondo} />
 
       {toastCelebracion && (
         <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-3 font-mono text-xs font-black text-[#123850] shadow-[4px_4px_0px_#123850]">
@@ -774,16 +756,16 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <UnitCircleBadge
-              grados={progreso.anguloGrados}
+              grados={progresoActivo.anguloGrados}
               size={54}
-              label={`${Math.round((progreso.anguloGrados / 360) * 100)}%`}
+              label={`${Math.round((progresoActivo.anguloGrados / 360) * 100)}%`}
             />
             <AvatarIlustrado avatar={usuario.avatar} size={46} alt={usuario.alias} />
             <div>
               <h1 className="text-xl font-black text-[#123850] sm:text-2xl">{usuario.alias}</h1>
               <p className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#123850]/70">
                 <span>
-                  {progreso.xp} XP · {totalNodosUniCompletados} nodos · {totalMedallasGlobales}
+                  {progresoActivo.xp} XP · {totalCamposCompletados}/52 campos · {totalMedallasGlobales}
                 </span>
                 <IconoDoodle nombre="estrella" size={13} />
               </p>
@@ -928,7 +910,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       <nav aria-label="Secciones de la plataforma" className="relative z-10 flex flex-wrap gap-2.5">
         {(
           [
-            { id: "campus", label: "Campus (15 Materias)", icono: "campus" },
+            { id: "mapa", label: "Mapa Maestro (52 Campos)", icono: "campus" },
+            { id: "dag", label: "Grafo DAG (52 Nodos)", icono: "puente" },
             { id: "mentores", label: "Mentores y Tienda", icono: "tienda" },
             {
               id: "logros",
@@ -962,8 +945,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       </nav>
 
       <DailyMissionFloatingPill
-        nodosHoy={progreso.estadisticasGamificacion?.nodosCompletadosHoy ?? 0}
-        multiplicadorActivo={limpiarBoostersExpirados(progreso.activeBoosters ?? [], Date.now()).reduce(
+        nodosHoy={progresoActivo.estadisticasGamificacion?.nodosCompletadosHoy ?? 0}
+        multiplicadorActivo={limpiarBoostersExpirados(progresoActivo.activeBoosters ?? [], Date.now()).reduce(
           (max, b) => Math.max(max, b.multiplicador),
           1
         )}
@@ -985,16 +968,16 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
             vidasRestantes={dinamicasUni.vidas}
             modoPracticaInfinita={dinamicasUni.modoPracticaInfinita}
             weakConcepts={dinamicasUni.weakConcepts ?? []}
-            avatarId={practicaMentorActiva.mentorId ?? progreso.activeAvatarId ?? "puma-ingeniero"}
-            pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
+            avatarId={practicaMentorActiva.mentorId ?? progresoActivo.activeAvatarId ?? "puma-ingeniero"}
+            pistasGratis={progresoActivo.estadisticasGamificacion?.pistasGratis ?? 0}
             onUsarValePista={manejarUsarValePista}
             onAciertoInmediato={manejarAciertoInmediato}
             onCerrar={() => setPracticaMentorActiva(null)}
             onCompletarIntento={manejarResultadoNodo}
             onIrPuenteMateria={(dest) => {
+              const campo = obtenerCampoHomologadoPorMateria(dest);
               setPracticaMentorActiva(null);
-              setTab("campus");
-              setMateriaSeleccionada(dest);
+              router.push(`/campo/${campo.slug}`);
             }}
             onIrSiguienteNodo={() => setPracticaMentorActiva(null)}
           />
@@ -1005,12 +988,12 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         <PageTransitionWrapper transitionKey="tab-mentores" mode="slide">
           <div className="relative z-10">
             <PanelMentoresTienda
-              pumaPesos={progreso.pumaPesos ?? 0}
-              garritasCristal={progreso.garritasCristal ?? 0}
-              unlockedAvatars={progreso.unlockedAvatars ?? ["puma-ingeniero"]}
-              activeAvatarId={progreso.activeAvatarId ?? "puma-ingeniero"}
-              activeBoosters={progreso.activeBoosters ?? []}
-              pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
+              pumaPesos={progresoActivo.pumaPesos ?? 0}
+              garritasCristal={progresoActivo.garritasCristal ?? 0}
+              unlockedAvatars={progresoActivo.unlockedAvatars ?? ["puma-ingeniero"]}
+              activeAvatarId={progresoActivo.activeAvatarId ?? "puma-ingeniero"}
+              activeBoosters={progresoActivo.activeBoosters ?? []}
+              pistasGratis={progresoActivo.estadisticasGamificacion?.pistasGratis ?? 0}
               onComprarItem={manejarCompraTienda}
               onDesbloquearMentor={manejarDesbloquearMentor}
               onEquiparMentor={manejarEquiparMentor}
@@ -1026,7 +1009,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         <PageTransitionWrapper transitionKey="tab-logros" mode="slide">
           <div className="relative z-10">
             <PanelLogrosMisiones
-              achievements={progreso.achievements ?? []}
+              achievements={progresoActivo.achievements ?? []}
               onReclamarLogro={manejarReclamarLogro}
             />
           </div>
@@ -1219,7 +1202,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
           ) : (
             <div className="space-y-3">
               {trabajos.map((trab, idx) => {
-                const miEntrega = progreso.entregas.find((e) => e.trabajoId === trab.id);
+                const miEntrega = progresoActivo.entregas.find((e) => e.trabajoId === trab.id);
                 return (
                   <SketchCard
                     key={trab.id}
@@ -1302,72 +1285,23 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         </div>
       )}
 
-      {/* FOCO 2: CAMPUS UNIVERSITARIO (15 MATERIAS × 6 BLOQUES) */}
-      {tab === "campus" && !practicaMentorActiva && (
+      {/* FOCO 2: MAPA MAESTRO (52 CAMPOS: 32 MATEMÁTICA + 20 FÍSICA) */}
+      {tab === "mapa" && !practicaMentorActiva && (
         <div className="relative z-10">
-          {materiaSeleccionada ? (
-            <VistaBloqueMateria
-              materiaId={materiaSeleccionada}
-              nivelBloque={bloqueSeleccionado}
-              abrirDirectoPrimerPendiente={abrirDirectoPendiente}
-              esTutor={esTutor}
-              avatarId={progreso.activeAvatarId ?? usuario.avatar}
-              pistasGratis={progreso.estadisticasGamificacion?.pistasGratis ?? 0}
-              mapaNodos={nodosUni}
-              dinamicas={dinamicasUni}
-              configTutor={configTutor}
-              tareasPersonalizadas={tareasPersonalizadas}
-              onVolverHub={() => {
-                setMateriaSeleccionada(null);
-                setAbrirDirectoPendiente(false);
-              }}
-              onCambiarBloque={(nivel) => {
-                setBloqueSeleccionado(nivel);
-                setAbrirDirectoPendiente(false);
-                setProgreso((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        ultimoBloquePorMateria: {
-                          ...(prev.ultimoBloquePorMateria ?? {}),
-                          [materiaSeleccionada]: nivel,
-                        },
-                      }
-                    : prev
-                );
-              }}
-              onCambiarMateria={(nuevaMateria) => {
-                setMateriaSeleccionada(nuevaMateria);
-                setAbrirDirectoPendiente(false);
-                setBloqueSeleccionado(progreso.ultimoBloquePorMateria?.[nuevaMateria] ?? 1);
-              }}
-              onUsarValePista={manejarUsarValePista}
-              onAciertoInmediato={manejarAciertoInmediato}
-              onCompletarIntento={manejarResultadoNodo}
-              onReclamarCofre={manejarReclamarCofre}
-              onTogglePracticaInfinita={alternarPracticaInfinita}
-              onActualizarConfigTutor={actualizarConfigTutor}
-              onAgregarTareaPersonalizada={agregarTareaPersonalizada}
-            />
-          ) : (
-            <HubMaterias
-              mapaNodos={nodosUni}
-              configTutor={configTutor}
-              ultimaMateriaId={progreso.ultimaMateriaId ?? "aritmetica"}
-              ultimoBloquePorMateria={progreso.ultimoBloquePorMateria ?? {}}
-              subjectsProgress={subjectsProgressActual}
-              onAbrirMapa={(matId, nivel) => {
-                setAbrirDirectoPendiente(false);
-                setMateriaSeleccionada(matId);
-                setBloqueSeleccionado(nivel);
-              }}
-              onPracticarDirecto={(matId, nivel) => {
-                setAbrirDirectoPendiente(true);
-                setMateriaSeleccionada(matId);
-                setBloqueSeleccionado(nivel);
-              }}
-            />
-          )}
+          <Hub52Campos
+            fieldsProgress={fieldsProgressActual}
+            ultimoCampoId={progresoActivo.ultimoCampoId}
+          />
+        </div>
+      )}
+
+      {/* FOCO 2B: GRAFO DAG INTERACTIVO (52 NODOS) */}
+      {tab === "dag" && !practicaMentorActiva && (
+        <div className="relative z-10">
+          <CurriculumDAG
+            fieldsProgress={fieldsProgressActual}
+            initialSelectedId={progresoActivo.ultimoCampoId ?? "M01"}
+          />
         </div>
       )}
 

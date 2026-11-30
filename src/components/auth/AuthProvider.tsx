@@ -10,9 +10,12 @@ import {
 } from "react";
 import {
   cerrarSesionUsuario,
+  debeMostrarPantallaLogin,
+  establecerMostrarPantallaLogin,
   iniciarSesionUsuario,
   leerSesionActivaLocal,
   registrarUsuario,
+  SESION_EXPLORADOR_DEFAULT,
   type RolPlataforma,
   type UsuarioSesion,
 } from "@/lib/auth";
@@ -47,6 +50,8 @@ interface AuthContextValue {
     codigoTutor?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   cerrarSesion: () => Promise<void>;
+  abrirPantallaAcceso: () => void;
+  entrarModoExplorador: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -58,13 +63,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hudGamificacion, setHudGamificacion] = useState<HudGamificacionSnapshot | null>(null);
 
   useEffect(() => {
-    setUsuario(leerSesionActivaLocal());
+    const sesion = leerSesionActivaLocal();
+    if (sesion) {
+      setUsuario(sesion);
+    } else if (!debeMostrarPantallaLogin()) {
+      setUsuario(SESION_EXPLORADOR_DEFAULT);
+    }
     setHidratado(true);
   }, []);
 
   const iniciarSesion = useCallback(async (identificador: string, password: string) => {
     const res = await iniciarSesionUsuario({ identificador, password });
     if (res.ok) {
+      establecerMostrarPantallaLogin(false);
       setUsuario(res.usuario);
       return { ok: true };
     }
@@ -82,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }) => {
       const res = await registrarUsuario(params);
       if (res.ok) {
+        establecerMostrarPantallaLogin(false);
         setUsuario(res.usuario);
         return { ok: true };
       }
@@ -92,9 +104,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const cerrarSesion = useCallback(async () => {
     await cerrarSesionUsuario();
+    establecerMostrarPantallaLogin(true);
     setUsuario(null);
     setEstadoGuardado("inactivo");
     setHudGamificacion(null);
+  }, []);
+
+  const abrirPantallaAcceso = useCallback(() => {
+    establecerMostrarPantallaLogin(true);
+    setUsuario(null);
+  }, []);
+
+  const entrarModoExplorador = useCallback(() => {
+    establecerMostrarPantallaLogin(false);
+    setUsuario(SESION_EXPLORADOR_DEFAULT);
   }, []);
 
   return (
@@ -109,6 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         iniciarSesion,
         registrar,
         cerrarSesion,
+        abrirPantallaAcceso,
+        entrarModoExplorador,
       }}
     >
       {children}

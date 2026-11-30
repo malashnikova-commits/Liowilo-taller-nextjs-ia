@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { SketchCard } from "@/components/sketch/SketchCard";
@@ -8,6 +9,7 @@ import {
   type AchievementProgressState,
   type CategoriaLogro,
 } from "@/lib/economia/logrosMisiones";
+import { obtenerCampoHomologadoPorMateria } from "@/lib/fields/homologacion";
 import { playChime, playToggle } from "@/lib/sonidosGlobal";
 
 interface PanelLogrosMisionesProps {
@@ -16,9 +18,19 @@ interface PanelLogrosMisionesProps {
 }
 
 const ETIQUETAS_CATEGORIA: Record<CategoriaLogro, string> = {
-  prueba_nodo: "Logros por Prueba y Nodo",
+  prueba_nodo: "Logros por Campo y Retos APB",
   diaria_semanal: "Tareas Diarias y Semanales",
   progresion_global: "Logros de Progresión Global (Niveles)",
+};
+
+const CAMPO_SUGERIDO_POR_LOGRO: Record<string, string> = {
+  "primera-sangre-exacta": "geometria",
+  "perfeccionista-bloque": "algebra",
+  "velocista-analitico": "derivadas-integrales",
+  "conquistador-materia": "cinematica-dinamica",
+  "diaria-3-nodos": "trigonometria",
+  "diaria-150-xp": "probabilidad-estadistica",
+  "semanal-practica-mentor": "electromagnetismo",
 };
 
 export function PanelLogrosMisiones({
@@ -77,6 +89,10 @@ export function PanelLogrosMisiones({
                   claimed: false,
                 };
                 const pct = Math.min(100, Math.round((st.progress / Math.max(1, st.target)) * 100));
+                const materiaSug = CAMPO_SUGERIDO_POR_LOGRO[def.id];
+                const campoSug = materiaSug
+                  ? obtenerCampoHomologadoPorMateria(materiaSug)
+                  : null;
 
                 return (
                   <div
@@ -107,6 +123,19 @@ export function PanelLogrosMisiones({
                         <p className="font-mono text-[10px] font-black text-[#123850]">
                           Incluye: {def.medallaInsignia}
                         </p>
+                      )}
+                      {campoSug && (
+                        <div className="pt-1">
+                          <Link
+                            href={`/campo/${campoSug.slug}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#123850] bg-[#2DC5F4]/20 px-2 py-0.5 font-mono text-[10px] font-black text-[#123850] hover:bg-[#2DC5F4]/35"
+                          >
+                            <span>
+                              Ir a {campoSug.fieldId} · {campoSug.etiqueta}
+                            </span>
+                            <span>→</span>
+                          </Link>
+                        </div>
                       )}
                     </div>
 

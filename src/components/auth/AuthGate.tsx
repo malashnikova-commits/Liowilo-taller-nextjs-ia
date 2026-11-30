@@ -13,7 +13,7 @@ import { type RolPlataforma } from "@/lib/auth";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { usuario, hidratado, iniciarSesion, registrar } = useAuth();
+  const { usuario, hidratado, iniciarSesion, registrar, entrarModoExplorador } = useAuth();
 
   const [modo, setModo] = useState<"login" | "registro">("login");
   const [identificador, setIdentificador] = useState("");
@@ -27,8 +27,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!hidratado) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center font-mono text-xs font-black text-[#123850]/70">
-        Cargando sesión…
+      <div className="mx-auto max-w-md px-4 py-12">
+        <SketchCard variant="principal" className="space-y-3 p-6 text-center">
+          <div className="mx-auto h-4 w-40 rounded-full bg-[#123850]/15" />
+          <p className="font-mono text-xs font-black text-[#123850]">
+            Cargando plataforma de 52 campos…
+          </p>
+        </SketchCard>
       </div>
     );
   }
@@ -42,24 +47,30 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setError(null);
     setEnviando(true);
 
-    const res =
-      modo === "login"
-        ? await iniciarSesion(identificador, password)
-        : await registrar({
-            identificador,
-            password,
-            alias: alias || identificador,
-            avatar,
-            rol,
-            codigoTutor,
-          });
+    try {
+      const res =
+        modo === "login"
+          ? await iniciarSesion(identificador, password)
+          : await registrar({
+              identificador,
+              password,
+              alias: alias || identificador,
+              avatar,
+              rol,
+              codigoTutor,
+            });
 
-    setEnviando(false);
-    if (res.ok) {
-      playChime();
-    } else {
+      if (res.ok) {
+        playChime();
+      } else {
+        playToggle(false);
+        setError(res.error ?? "No se pudo completar el acceso.");
+      }
+    } catch {
       playToggle(false);
-      setError(res.error ?? "No se pudo completar el acceso.");
+      setError("No se pudo validar en este navegador. Usa el acceso inmediato arriba.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -67,6 +78,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <div className="relative mx-auto max-w-md px-4 py-12">
       <FondoTematico apartado="auth" />
       <SketchCard variant="principal" className="nota-cinta relative z-10 p-6 sm:p-8">
+        <button
+          type="button"
+          onClick={() => {
+            playChime();
+            entrarModoExplorador();
+          }}
+          className="mb-5 w-full cursor-pointer rounded-xl border-2 border-[#123850] bg-[#1B9E5A] px-4 py-2.5 font-mono text-xs font-black text-[#FEFEFA] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          Explorar directo los 52 Campos (Acceso Inmediato) →
+        </button>
         <div className="mb-5 flex gap-2">
           <button
             type="button"

@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { RetratoPersonajeSVG } from "@/components/sketch/RetratosPersonajesSVG";
 import { SketchCard } from "@/components/sketch/SketchCard";
-import { CATALOGO_15_MATERIAS, obtenerMateria } from "@/lib/curriculum/catalogo12Materias";
+import { CURRICULUM_FIELDS } from "@/data/fields";
 import { CATALOGO_MENTORES, ERAS_HISTORICAS } from "@/lib/economia/mentores";
 import {
   CATALOGO_TIENDA,
@@ -12,6 +13,7 @@ import {
   type ActiveBooster,
   type ItemTiendaId,
 } from "@/lib/economia/motorEconomia";
+import { obtenerCampoHomologadoPorMateria } from "@/lib/fields/homologacion";
 import { playChime, playPop, playToggle } from "@/lib/sonidosGlobal";
 
 interface PanelMentoresTiendaProps {
@@ -55,7 +57,7 @@ export function PanelMentoresTienda({
   const [mensajeEstado, setMensajeEstado] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [filtroEra, setFiltroEra] = useState<FiltroEra>("todos");
-  const [filtroMateria, setFiltroMateria] = useState<string>("todas");
+  const [filtroCampo, setFiltroCampo] = useState<string>("todos");
   const [pagina, setPagina] = useState(1);
   const [fichasAbiertas, setFichasAbiertas] = useState<Record<string, boolean>>({});
 
@@ -67,18 +69,23 @@ export function PanelMentoresTienda({
       if (["1", "2", "3", "4", "5", "6"].includes(filtroEra) && String(m.eraId) !== filtroEra) {
         return false;
       }
-      if (filtroMateria !== "todas" && m.materiaDominanteId !== filtroMateria) return false;
+      if (filtroCampo !== "todos") {
+        const campoHom = obtenerCampoHomologadoPorMateria(m.materiaDominanteId);
+        if (campoHom.fieldId !== filtroCampo) return false;
+      }
       if (q) {
+        const campoHom = obtenerCampoHomologadoPorMateria(m.materiaDominanteId);
         const coincide =
           m.nombre.toLowerCase().includes(q) ||
           m.epoca.toLowerCase().includes(q) ||
           m.aportacion.toLowerCase().includes(q) ||
+          campoHom.etiqueta.toLowerCase().includes(q) ||
           String(m.numero) === q;
         if (!coincide) return false;
       }
       return true;
     });
-  }, [busqueda, filtroEra, filtroMateria, unlockedAvatars]);
+  }, [busqueda, filtroEra, filtroCampo, unlockedAvatars]);
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const paginaSegura = Math.min(pagina, totalPaginas);
@@ -186,7 +193,7 @@ export function PanelMentoresTienda({
               <span>Avatares Históricos y Fichas de Referencia ({filtrados.length})</span>
             </h2>
             <p className="font-mono text-xs font-bold text-[#123850]/70">
-              138 científicos y matemáticos de 6 eras históricas con ficha de referencia y 1 acompañante fundamental asignado a cada materia.
+              138 científicos y matemáticos de 6 eras históricas con ficha de referencia y enlace directo a los 52 Campos.
             </p>
           </div>
 
@@ -205,7 +212,7 @@ export function PanelMentoresTienda({
               setBusqueda(e.target.value);
               setPagina(1);
             }}
-            placeholder="Buscar nombre, época, aporte o #…"
+            placeholder="Buscar nombre, época, campo o #…"
             className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-bold text-[#123850]"
           />
 
@@ -219,7 +226,7 @@ export function PanelMentoresTienda({
             className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]"
           >
             <option value="todos">Todos (138 personajes + mascota)</option>
-            <option value="fundamentales">15 Acompañantes Fundamentales</option>
+            <option value="fundamentales">Acompañantes Fundamentales</option>
             <option value="desbloqueados">Solo desbloqueados</option>
             {(["1", "2", "3", "4", "5", "6"] as const).map((eraKey) => (
               <option key={eraKey} value={eraKey}>
@@ -229,18 +236,18 @@ export function PanelMentoresTienda({
           </select>
 
           <select
-            aria-label="Filtrar por materia"
-            value={filtroMateria}
+            aria-label="Filtrar por campo"
+            value={filtroCampo}
             onChange={(e) => {
-              setFiltroMateria(e.target.value);
+              setFiltroCampo(e.target.value);
               setPagina(1);
             }}
             className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 font-mono text-xs font-black text-[#123850]"
           >
-            <option value="todas">Todas las 15 materias</option>
-            {CATALOGO_15_MATERIAS.map((mat) => (
-              <option key={mat.id} value={mat.id}>
-                {mat.orden}. {mat.nombre}
+            <option value="todos">Todos los 52 campos</option>
+            {CURRICULUM_FIELDS.map((campo) => (
+              <option key={campo.id} value={campo.id}>
+                {campo.id} · {campo.nombreEs}
               </option>
             ))}
           </select>
@@ -251,7 +258,7 @@ export function PanelMentoresTienda({
           {paginaItems.map((mentor) => {
             const desbloqueado = unlockedAvatars.includes(mentor.id);
             const equipado = activeAvatarId === mentor.id;
-            const materia = obtenerMateria(mentor.materiaDominanteId);
+            const campoRef = obtenerCampoHomologadoPorMateria(mentor.materiaDominanteId);
             const bonoPct = Math.round(mentor.bonoPracticaXP * 100);
             const fichaAbierta = Boolean(fichasAbiertas[mentor.id]);
 
@@ -275,7 +282,7 @@ export function PanelMentoresTienda({
                         )}
                         {mentor.esFundamentalMateria && (
                           <span className="rounded border border-[#123850] bg-[#D69A3F] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#123850]">
-                            Fundamental · {materia.nombre}
+                            Fundamental · {campoRef.etiqueta}
                           </span>
                         )}
                       </div>
@@ -290,7 +297,17 @@ export function PanelMentoresTienda({
 
                   <p className="text-xs font-medium text-[#123850]/85">{mentor.aportacion}</p>
 
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/campo/${campoRef.slug}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#123850] bg-[#2DC5F4]/20 px-2.5 py-1 font-mono text-[10px] font-black text-[#123850] hover:bg-[#2DC5F4]/35"
+                    >
+                      <span>
+                        {campoRef.fieldId} · {campoRef.etiqueta}
+                      </span>
+                      <span>→</span>
+                    </Link>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -305,8 +322,9 @@ export function PanelMentoresTienda({
                     >
                       {fichaAbierta ? "Ocultar ficha de referencia" : "Ficha de referencia"}
                     </button>
+                  </div>
 
-                    {fichaAbierta && (
+                  {fichaAbierta && (
                       <div className="mt-2 space-y-1 rounded-xl border-2 border-dashed border-[#123850]/40 bg-[#FEFEFA] p-2.5 text-[11px] text-[#123850]">
                         <p>
                           <strong>Periodo:</strong> {mentor.fichaReferencia.periodoHistorico}
@@ -323,7 +341,6 @@ export function PanelMentoresTienda({
                       </div>
                     )}
                   </div>
-                </div>
 
                 {desbloqueado ? (
                   <div className="grid grid-cols-2 gap-2">

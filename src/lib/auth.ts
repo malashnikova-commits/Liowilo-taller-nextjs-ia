@@ -1,5 +1,7 @@
 "use client";
 
+import type { FieldProgressState } from "@/data/fieldsTypes";
+import { pbkdf2HmacSha256Fallback, sha256Bytes } from "@/lib/cryptoFallback";
 import type { MateriaId, NivelBloque } from "@/lib/curriculum/types";
 import type { AchievementProgressState } from "@/lib/economia/logrosMisiones";
 import {
@@ -62,9 +64,45 @@ export interface ProgresoUsuario {
   entregas: EntregaAlumno[];
   updatedAt: string;
   nodosUniversitarios?: MapaProgresoNodos;
+  fieldsProgress?: Record<string, FieldProgressState>;
+  ultimoCampoId?: string;
   dinamicas?: EstadoDinamicasUsuario;
   ultimaMateriaId?: MateriaId;
   ultimoBloquePorMateria?: Partial<Record<MateriaId, NivelBloque>>;
+}
+
+export const SESION_EXPLORADOR_DEFAULT: UsuarioSesion = {
+  userId: "usr-explorador-52",
+  identificador: "explorador",
+  alias: "Explorador Científico",
+  avatar: "cohete",
+  rol: "alumnado",
+  modo: "local",
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
+const CLAVE_MODO_LOGIN = "plataforma-mostrar-login-v1";
+
+export function debeMostrarPantallaLogin(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(CLAVE_MODO_LOGIN) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function establecerMostrarPantallaLogin(mostrar: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (mostrar) {
+      window.localStorage.setItem(CLAVE_MODO_LOGIN, "1");
+    } else {
+      window.localStorage.removeItem(CLAVE_MODO_LOGIN);
+    }
+  } catch {
+    // Ignorar error de cuota
+  }
 }
 
 interface RegistroLocalUsuario {
@@ -125,25 +163,31 @@ function hexABytes(hex: string): Uint8Array<ArrayBuffer> {
 }
 
 export async function derivarPBKDF2Hex(password: string, saltHex: string): Promise<string> {
-  const subtle = globalThis.crypto.subtle;
-  const clave = await subtle.importKey(
-    "raw",
-    new TextEncoder().encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
-  const bits = await subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: hexABytes(saltHex),
-      iterations: 120000,
-      hash: "SHA-256",
-    },
-    clave,
-    256
-  );
-  return Array.from(new Uint8Array(bits))
+  const passBytes = new TextEncoder().encode(password);
+  const saltBytes = hexABytes(saltHex);
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
+    try {
+      const clave = await subtle.importKey("raw", passBytes, "PBKDF2", false, ["deriveBits"]);
+      const bits = await subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt: saltBytes,
+          iterations: 120000,
+          hash: "SHA-256",
+        },
+        clave,
+        256
+      );
+      return Array.from(new Uint8Array(bits))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch {
+      // Continuar con respaldo JS puro
+    }
+  }
+  const derived = pbkdf2HmacSha256Fallback(passBytes, saltBytes, 120000);
+  return Array.from(derived)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
@@ -181,6 +225,8 @@ export function crearProgresoDesdeCero(userId: string): ProgresoUsuario {
     entregas: [],
     updatedAt: new Date().toISOString(),
     nodosUniversitarios: {},
+    fieldsProgress: {},
+    ultimoCampoId: "M01",
     dinamicas: crearDinamicasDesdeCero(),
     ultimaMateriaId: "aritmetica",
     ultimoBloquePorMateria: {},
@@ -188,17 +234,21 @@ export function crearProgresoDesdeCero(userId: string): ProgresoUsuario {
 }
 
 export function asegurarProgresoUniversitario(progreso: ProgresoUsuario): ProgresoUsuario {
+  const xpSeguro = Number.isFinite(progreso.xp) ? Math.max(0, Math.floor(progreso.xp)) : 0;
+  const anguloSeguro = Number.isFinite(progreso.anguloGrados)
+    ? Math.max(0, Math.min(360, Math.floor(progreso.anguloGrados)))
+    : 0;
   const nivelCalculado =
-    typeof progreso.level === "number" && progreso.level >= 1
+    typeof progreso.level === "number" && Number.isFinite(progreso.level) && progreso.level >= 1
       ? {
           level: Math.min(9999, Math.max(1, Math.floor(progreso.level))),
           currentXP: Math.max(0, Math.floor(progreso.currentXP ?? 0)),
           xpToNextLevel: xpRequeridoNivel(progreso.level),
         }
-      : calcularNivelDesdeXPInicial(progreso.xp || 0);
+      : calcularNivelDesdeXPInicial(xpSeguro);
 
   const unlockedAvatars =
-    progreso.unlockedAvatars && progreso.unlockedAvatars.length > 0
+    Array.isArray(progreso.unlockedAvatars) && progreso.unlockedAvatars.length > 0
       ? progreso.unlockedAvatars
       : ["puma-ingeniero"];
 
@@ -207,8 +257,16 @@ export function asegurarProgresoUniversitario(progreso: ProgresoUsuario): Progre
       ? progreso.activeAvatarId
       : unlockedAvatars[0];
 
+  const dinBase = crearDinamicasDesdeCero();
+  const dinActual = progreso.dinamicas ?? dinBase;
+
   return {
     ...progreso,
+    xp: xpSeguro,
+    anguloGrados: anguloSeguro,
+    nodosCompletados: Array.isArray(progreso.nodosCompletados) ? progreso.nodosCompletados : [],
+    entregas: Array.isArray(progreso.entregas) ? progreso.entregas : [],
+    apuntes: typeof progreso.apuntes === "string" ? progreso.apuntes : "",
     level: nivelCalculado.level,
     currentXP: nivelCalculado.currentXP,
     xpToNextLevel: nivelCalculado.xpToNextLevel,
@@ -216,20 +274,35 @@ export function asegurarProgresoUniversitario(progreso: ProgresoUsuario): Progre
     garritasCristal: Math.max(0, Math.floor(progreso.garritasCristal ?? 0)),
     unlockedAvatars,
     activeAvatarId,
-    activeBoosters: progreso.activeBoosters ?? [],
+    activeBoosters: Array.isArray(progreso.activeBoosters) ? progreso.activeBoosters : [],
     subjectsProgress: progreso.subjectsProgress ?? {},
-    achievements: progreso.achievements ?? [],
+    achievements: Array.isArray(progreso.achievements) ? progreso.achievements : [],
     estadisticasGamificacion: {
       ...crearEstadisticasDesdeCero(),
       ...(progreso.estadisticasGamificacion ?? {}),
       bloquesPerfectosPremiados: {
         ...(progreso.estadisticasGamificacion?.bloquesPerfectosPremiados ?? {}),
       },
-      cosmeticosDesbloqueados:
-        progreso.estadisticasGamificacion?.cosmeticosDesbloqueados ?? [],
+      cosmeticosDesbloqueados: Array.isArray(
+        progreso.estadisticasGamificacion?.cosmeticosDesbloqueados
+      )
+        ? progreso.estadisticasGamificacion.cosmeticosDesbloqueados
+        : [],
     },
     nodosUniversitarios: progreso.nodosUniversitarios ?? {},
-    dinamicas: progreso.dinamicas ?? crearDinamicasDesdeCero(),
+    fieldsProgress: progreso.fieldsProgress ?? {},
+    ultimoCampoId: progreso.ultimoCampoId ?? "M01",
+    dinamicas: {
+      ...dinBase,
+      ...dinActual,
+      weakConcepts: Array.isArray(dinActual.weakConcepts) ? dinActual.weakConcepts : [],
+      cofresReclamados:
+        dinActual.cofresReclamados &&
+        typeof dinActual.cofresReclamados === "object" &&
+        !Array.isArray(dinActual.cofresReclamados)
+          ? dinActual.cofresReclamados
+          : {},
+    },
     ultimaMateriaId: progreso.ultimaMateriaId ?? "aritmetica",
     ultimoBloquePorMateria: progreso.ultimoBloquePorMateria ?? {},
   };
@@ -241,8 +314,19 @@ export async function hashPasswordSHA256(
 ): Promise<string> {
   const texto = `${identificadorNormalizado}::${password}`;
   const bytes = new TextEncoder().encode(texto);
-  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
+    try {
+      const digest = await subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch {
+      // Continuar con respaldo JS puro
+    }
+  }
+  const digest = sha256Bytes(bytes);
+  return Array.from(digest)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
@@ -372,7 +456,7 @@ export async function registrarUsuario(params: {
     userId,
     identificador: idNorm,
     alias,
-    avatar: params.avatar || "👽",
+    avatar: params.avatar || "cohete",
     rol: params.rol,
     passwordHash,
     createdAt: new Date().toISOString(),
@@ -414,7 +498,7 @@ export async function iniciarSesionUsuario(params: {
           userId: data.user.id,
           identificador: idNorm,
           alias: String(meta.alias || idNorm.split("@")[0]),
-          avatar: String(meta.avatar || "👽"),
+          avatar: String(meta.avatar || "cohete"),
           rol: meta.rol === "tutor" ? "tutor" : "alumnado",
           modo: "supabase",
           createdAt: data.user.created_at || new Date().toISOString(),

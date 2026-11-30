@@ -44,52 +44,99 @@ function abrirDB(): Promise<IDBDatabase | null> {
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
-    const req = window.indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      STORES.forEach((storeName) => {
-        if (!db.objectStoreNames.contains(storeName)) {
-          const keyPath = storeName === "progresos" ? "userId" : "id";
-          db.createObjectStore(storeName, { keyPath });
-        }
-      });
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(db);
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(null);
+    const timer = window.setTimeout(() => finish(null), 350);
+    try {
+      const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        STORES.forEach((storeName) => {
+          if (!db.objectStoreNames.contains(storeName)) {
+            const keyPath = storeName === "progresos" ? "userId" : "id";
+            db.createObjectStore(storeName, { keyPath });
+          }
+        });
+      };
+      req.onsuccess = () => {
+        window.clearTimeout(timer);
+        finish(req.result);
+      };
+      req.onerror = () => {
+        window.clearTimeout(timer);
+        finish(null);
+      };
+      req.onblocked = () => {
+        window.clearTimeout(timer);
+        finish(null);
+      };
+    } catch {
+      window.clearTimeout(timer);
+      finish(null);
+    }
   });
 }
 
 async function idbPut<T>(storeName: (typeof STORES)[number], value: T): Promise<void> {
-  const db = await abrirDB();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(storeName, "readwrite");
-    tx.objectStore(storeName).put(value);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
+  try {
+    const db = await abrirDB();
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(storeName, "readwrite");
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  } catch {
+    // Fallback silencioso a localStorage
+  }
 }
 
 async function idbGet<T>(storeName: (typeof STORES)[number], key: string): Promise<T | null> {
-  const db = await abrirDB();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    const tx = db.transaction(storeName, "readonly");
-    const req = tx.objectStore(storeName).get(key);
-    req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
-    req.onerror = () => resolve(null);
-  });
+  try {
+    const db = await abrirDB();
+    if (!db) return null;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function idbGetAll<T>(storeName: (typeof STORES)[number]): Promise<T[]> {
-  const db = await abrirDB();
-  if (!db) return [];
-  return new Promise((resolve) => {
-    const tx = db.transaction(storeName, "readonly");
-    const req = tx.objectStore(storeName).getAll();
-    req.onsuccess = () => resolve((req.result as T[]) ?? []);
-    req.onerror = () => resolve([]);
-  });
+  try {
+    const db = await abrirDB();
+    if (!db) return [];
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve((req.result as T[]) ?? []);
+        req.onerror = () => resolve([]);
+      } catch {
+        resolve([]);
+      }
+    });
+  } catch {
+    return [];
+  }
 }
 
 const CLAVE_PROGRESO_PREFIX = "plataforma-progreso-v1-";
@@ -110,16 +157,20 @@ export async function guardarProgresoLocal(progreso: ProgresoUsuario): Promise<v
   await idbPut("progresos", progreso);
 }
 
+export function cargarProgresoLocalSincrono(userId: string): ProgresoUsuario | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`${CLAVE_PROGRESO_PREFIX}${userId}`);
+    return raw ? (JSON.parse(raw) as ProgresoUsuario) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function cargarProgresoLocal(userId: string): Promise<ProgresoUsuario | null> {
   if (typeof window === "undefined") return null;
   const desdeIDB = await idbGet<ProgresoUsuario>("progresos", userId);
-  let desdeLS: ProgresoUsuario | null = null;
-  try {
-    const raw = window.localStorage.getItem(`${CLAVE_PROGRESO_PREFIX}${userId}`);
-    desdeLS = raw ? (JSON.parse(raw) as ProgresoUsuario) : null;
-  } catch {
-    desdeLS = null;
-  }
+  const desdeLS = cargarProgresoLocalSincrono(userId);
 
   if (desdeIDB && desdeLS) {
     return new Date(desdeIDB.updatedAt) >= new Date(desdeLS.updatedAt) ? desdeIDB : desdeLS;
