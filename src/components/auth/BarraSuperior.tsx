@@ -32,7 +32,7 @@ export function BarraSuperior() {
     : null;
 
   return (
-    <header className="sticky top-0 z-20 border-b-2 border-dashed border-[#123850]/30 bg-[#FEFEFA]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-20 border-b-2 border-dashed border-[#123850]/25 bg-[#FBF6EA]/95 backdrop-blur-sm">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Link
@@ -40,13 +40,6 @@ export function BarraSuperior() {
             className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:text-sm"
           >
             {NOMBRE_APP}
-          </Link>
-
-          <Link
-            href="/supabase"
-            className="rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-          >
-            Supabase
           </Link>
         </div>
 
@@ -81,7 +74,7 @@ export function BarraSuperior() {
                 id="hud-coins-target"
                 key={`coins-${hudPulses.coins}`}
                 title="Saldo de Puma Pesos"
-                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/25 px-2.5 py-1 font-mono text-xs font-black text-[#123850] ${
+                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#123850] bg-[#FBF1D9] px-2.5 py-1 font-mono text-xs font-black text-[#123850] ${
                   hudPulses.coins > 0 ? "hud-contador-rebote" : ""
                 }`}
               >
@@ -152,7 +145,7 @@ export function BarraSuperior() {
                 </span>
               )}
 
-              <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#D69A3F]/20 py-0.5 pl-1 pr-2.5 font-mono text-xs font-black text-[#123850]">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#123850] bg-[#FBF1D9] py-0.5 pl-1 pr-2.5 font-mono text-xs font-black text-[#123850]">
                 <AvatarIlustrado
                   avatar={hudGamificacion?.activeAvatarId ?? usuario.avatar}
                   size={24}

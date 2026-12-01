@@ -10,6 +10,7 @@ import {
   getPrerequisiteGraphChain,
 } from "@/data/fields";
 import type { CurriculumField, FieldProgressState } from "@/data/fieldsTypes";
+import { obtenerPaletaCampo } from "@/lib/fields/paletaCampos";
 
 type FiltroDAG = "integrado" | "matematica" | "fisica";
 
@@ -160,6 +161,7 @@ export function CurriculumDAG({
   }, [cadena.desbloqueaDirectos]);
 
   const sel = getFieldById(selectedId) ?? CURRICULUM_FIELDS[0];
+  const selPaleta = obtenerPaletaCampo(sel.id);
   const selProgress = fieldsProgress[sel.id];
   const selPrereqs = [
     ...sel.prerrequisitosMath,
@@ -357,27 +359,28 @@ export function CurriculumDAG({
               const isRelated = isSelected || isAncestor || isDescendant;
               const prog = fieldsProgress[field.id];
               const medallas = prog?.medallas ?? 0;
+              const pal = obtenerPaletaCampo(field.id);
 
-              let fill = "#FEFEFA";
+              let fill = pal.dagFill;
               let stroke = "#123850";
               let strokeWidth = 2;
 
               if (isSelected) {
-                fill = "#D69A3F";
+                fill = pal.badgeBg;
                 stroke = "#123850";
-                strokeWidth = 3;
+                strokeWidth = 3.5;
               } else if (isAncestor) {
-                fill = "#2DC5F4";
-                stroke = "#123850";
-                strokeWidth = 2.5;
+                fill = pal.surfaceTint;
+                stroke = "#2DC5F4";
+                strokeWidth = 3;
               } else if (isDescendant) {
-                fill = "#1B9E5A";
-                stroke = "#123850";
-                strokeWidth = 2.5;
+                fill = pal.surfaceTint;
+                stroke = "#1B9E5A";
+                strokeWidth = 3;
               }
 
-              const textColor = isDescendant ? "#FEFEFA" : "#123850";
-              const subColor = isDescendant ? "#FEFEFA" : "#355870";
+              const textColor = "#123850";
+              const subColor = "#355870";
 
               return (
                 <g
@@ -392,10 +395,10 @@ export function CurriculumDAG({
                   }}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${field.id} ${field.nombreEs}`}
+                  aria-label={`${field.id} ${field.nombreEs} (${pal.tonoNombre})`}
                   style={{
                     cursor: "pointer",
-                    opacity: isRelated ? 1 : 0.45,
+                    opacity: isRelated ? 1 : 0.5,
                   }}
                 >
                   <rect
@@ -406,8 +409,16 @@ export function CurriculumDAG({
                     stroke={stroke}
                     strokeWidth={strokeWidth}
                   />
+                  <rect
+                    x={2}
+                    y={2}
+                    width={7}
+                    height={NODE_H - 4}
+                    rx={4}
+                    fill={pal.accent}
+                  />
                   <text
-                    x={10}
+                    x={15}
                     y={18}
                     fill={textColor}
                     fontSize="11"
@@ -418,14 +429,14 @@ export function CurriculumDAG({
                     {medallas > 0 ? ` ✓${medallas}` : ""}
                   </text>
                   <text
-                    x={10}
+                    x={15}
                     y={36}
                     fill={subColor}
                     fontSize="11"
                     fontWeight="700"
                   >
-                    {field.nombreEs.length > 20
-                      ? `${field.nombreEs.slice(0, 19)}…`
+                    {field.nombreEs.length > 19
+                      ? `${field.nombreEs.slice(0, 18)}…`
                       : field.nombreEs}
                   </text>
                 </g>
@@ -434,10 +445,16 @@ export function CurriculumDAG({
           </svg>
         </SketchCard>
 
-        <SketchCard variant="subtarjeta" className="flex flex-col justify-between p-4">
+        <div
+          style={{ backgroundColor: selPaleta.cardBg }}
+          className="flex flex-col justify-between rounded-2xl border-[2.5px] border-[#123850] p-4 text-[#123850] shadow-[4px_4px_0px_#123850]"
+        >
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="rounded-lg border-2 border-[#123850] bg-[#2DC5F4]/20 px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                style={{ backgroundColor: selPaleta.badgeBg }}
+                className="rounded-lg border-2 border-[#123850] px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]"
+              >
                 {sel.id}
               </span>
               <span className="text-xs font-bold text-[#355870]">
@@ -448,6 +465,16 @@ export function CurriculumDAG({
             <div>
               <h3 className="text-lg font-black text-[#123850]">{sel.nombreEs}</h3>
               <p className="text-xs font-semibold text-[#355870]">{sel.nombreEn}</p>
+              <span
+                style={{ backgroundColor: selPaleta.surfaceTint }}
+                className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#123850]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#123850]"
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-full border border-[#123850]"
+                  style={{ backgroundColor: selPaleta.accent }}
+                />
+                {selPaleta.familiaNombre} · {selPaleta.tonoNombre}
+              </span>
             </div>
 
             <div className="rounded-xl border-2 border-[#123850]/20 bg-[#FEFEFA] p-2.5 text-xs">
@@ -472,12 +499,14 @@ export function CurriculumDAG({
                 <div className="flex flex-wrap gap-1.5">
                   {selPrereqs.map((preId) => {
                     const pre = getFieldById(preId);
+                    const prePal = obtenerPaletaCampo(preId);
                     return (
                       <button
                         key={preId}
                         type="button"
                         onClick={() => handleSeleccionar(preId)}
-                        className="cursor-pointer rounded-lg border-2 border-[#2DC5F4] bg-[#2DC5F4]/15 px-2 py-1 text-xs font-bold text-[#123850] hover:bg-[#2DC5F4]/30"
+                        style={{ backgroundColor: prePal.surfaceTint }}
+                        className="cursor-pointer rounded-lg border-2 border-[#2DC5F4] px-2 py-1 text-xs font-bold text-[#123850] transition-transform hover:-translate-y-0.5"
                       >
                         {preId} {pre ? `· ${pre.nombreEs}` : ""}
                       </button>
@@ -497,12 +526,14 @@ export function CurriculumDAG({
                 <div className="flex flex-wrap gap-1.5">
                   {sel.desbloquea.map((nextId) => {
                     const next = getFieldById(nextId);
+                    const nextPal = obtenerPaletaCampo(nextId);
                     return (
                       <button
                         key={nextId}
                         type="button"
                         onClick={() => handleSeleccionar(nextId)}
-                        className="cursor-pointer rounded-lg border-2 border-[#1B9E5A] bg-[#1B9E5A]/15 px-2 py-1 text-xs font-bold text-[#123850] hover:bg-[#1B9E5A]/30"
+                        style={{ backgroundColor: nextPal.surfaceTint }}
+                        className="cursor-pointer rounded-lg border-2 border-[#1B9E5A] px-2 py-1 text-xs font-bold text-[#123850] transition-transform hover:-translate-y-0.5"
                       >
                         {nextId} {next ? `· ${next.nombreEs}` : ""}
                       </button>
@@ -516,13 +547,14 @@ export function CurriculumDAG({
           <div className="mt-5 border-t-2 border-dashed border-[#123850]/20 pt-4">
             <Link
               href={`/campo/${sel.slug}`}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-2.5 text-sm font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform hover:-translate-y-0.5"
+              style={{ backgroundColor: selPaleta.badgeBg }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#123850] px-4 py-2.5 text-sm font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform hover:-translate-y-0.5"
             >
               <span>Abrir Campo y Laboratorio</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>
-        </SketchCard>
+        </div>
       </div>
     </div>
   );

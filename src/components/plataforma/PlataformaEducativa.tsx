@@ -88,11 +88,6 @@ import {
   listarTrabajosLocales,
   type TrabajoPublicado,
 } from "@/lib/storage/localDB";
-import {
-  esEntornoLocalNavegador,
-  probarEstadoBanco,
-  subirArchivoBanco,
-} from "@/lib/storage/powershellBridge";
 import { useAutoSave } from "@/lib/storage/useAutoSave";
 
 type TabPlataforma = "mapa" | "dag" | "mentores" | "logros" | "aula" | "muro";
@@ -136,11 +131,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
     []
   );
 
-  // Ajustes híbridos / PowerShell (contraídos por defecto)
+  // Ajustes de respaldo local (contraídos por defecto)
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
-  const [esEntornoLocal, setEsEntornoLocal] = useState(false);
-  const [usarBancoPS, setUsarBancoPS] = useState(false);
-  const [tokenPS, setTokenPS] = useState("");
   const [estadoPS, setEstadoPS] = useState<string | null>(null);
 
   // Formularios Tutor contraíbles
@@ -163,11 +155,8 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
 
   const importRef = useRef<HTMLInputElement | null>(null);
 
-  // Detección automática de entorno local vs enlace público
+  // Carga configuración curricular local
   useEffect(() => {
-    const local = esEntornoLocalNavegador();
-    setEsEntornoLocal(local);
-    if (!local) setUsarBancoPS(false);
     const cfg = cargarConfigCurricularLocal();
     setConfigTutor(cfg.configTutor);
     setTareasPersonalizadas(cfg.tareasPersonalizadas);
@@ -225,8 +214,6 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
   useAutoSave({
     progreso: progresoActivo,
     habilitado: Boolean(usuario && progresoActivo),
-    usarBancoPowerShell: usarBancoPS,
-    tokenPowerShell: tokenPS,
     onEstadoCambio: setEstadoGuardado,
   });
 
@@ -323,16 +310,6 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
         blob: archivo,
         createdAt: new Date().toISOString(),
       });
-
-      if (usarBancoPS && tokenPS.trim() && esEntornoLocal) {
-        const buf = await archivo.arrayBuffer();
-        const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-        await subirArchivoBanco(
-          tokenPS.trim(),
-          { userId: usuario.userId, nombre: archivo.name },
-          b64
-        );
-      }
     }
 
     const nuevaEntrega: EntregaAlumno = {
@@ -752,7 +729,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
       )}
 
       {/* Cabecera única limpia con métricas del usuario */}
-      <SketchCard variant="principal" className="relative z-10 p-5 sm:p-6">
+      <SketchCard variant="principal" className="relative z-10 bg-[#FBF6EA] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <UnitCircleBadge
@@ -846,62 +823,10 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
                 <IconoDoodle nombre="carpeta" size={13} />
                 <span>Guardar en carpeta</span>
               </button>
+              {estadoPS && (
+                <span className="font-mono text-xs font-bold text-[#123850]/70">{estadoPS}</span>
+              )}
             </div>
-
-            {/* Puente PowerShell 127.0.0.1:4780 (solo en localhost) */}
-            {esEntornoLocal ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-dashed border-[#123850]/30 p-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sig = !usarBancoPS;
-                    playToggle(sig);
-                    setUsarBancoPS(sig);
-                  }}
-                  aria-pressed={usarBancoPS}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-3 py-1 font-mono text-xs font-black ${
-                    usarBancoPS ? "bg-[#D69A3F]" : "bg-[#FEFEFA]"
-                  }`}
-                >
-                  <InsigniaBloque nivel={usarBancoPS ? 2 : 1} size={12} />
-                  <span>
-                    {usarBancoPS ? "Banco Local PowerShell ON" : "Banco Local PowerShell OFF"}
-                  </span>
-                </button>
-
-                <input
-                  type="password"
-                  value={tokenPS}
-                  onChange={(e) => setTokenPS(e.target.value)}
-                  placeholder="X-Local-Token…"
-                  className="flex-1 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-1 font-mono text-xs font-bold"
-                />
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const r = await probarEstadoBanco(tokenPS.trim());
-                    setEstadoPS(
-                      r.disponible && !r.error
-                        ? "Conectado a 127.0.0.1:4780"
-                        : `Sin conexión (${r.error ?? "usa IndexedDB"})`
-                    );
-                  }}
-                  className="cursor-pointer rounded-xl border-2 border-[#123850] bg-[#123850] px-3 py-1 font-mono text-xs font-black text-[#FEFEFA]"
-                >
-                  Probar
-                </button>
-
-                {estadoPS && (
-                  <span className="font-mono text-xs font-bold text-[#123850]/70">{estadoPS}</span>
-                )}
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#123850]/30 bg-[#D69A3F]/20 px-3 py-2 font-mono text-xs font-bold text-[#123850]">
-                <IconoDoodle nombre="candado" size={13} />
-                <span>Banco PowerShell solo activo en localhost · Operando con nube / navegador</span>
-              </div>
-            )}
           </div>
         )}
       </SketchCard>
@@ -935,7 +860,7 @@ export function PlataformaEducativa({ alumnos }: { alumnos: Alumno[] }) {
             }}
             aria-pressed={tab === item.id}
             className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-              tab === item.id ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
+              tab === item.id ? "bg-[#F7E8C8] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
             }`}
           >
             <IconoDoodle nombre={item.icono} size={15} />

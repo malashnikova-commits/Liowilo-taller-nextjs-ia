@@ -5,14 +5,29 @@ import type { MateriaId } from "@/lib/curriculum/types";
 interface FondoTematicoProps {
   apartado: "auth" | "campus" | "materia" | "aula" | "muro" | "mentores" | "logros";
   materiaId?: MateriaId | null;
+  accentHex?: string;
+  tintHex?: string;
 }
 
-export function FondoTematico({ apartado, materiaId }: FondoTematicoProps) {
+export function FondoTematico({
+  apartado,
+  materiaId,
+  accentHex = "#D69A3F",
+  tintHex,
+}: FondoTematicoProps) {
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none opacity-45"
     >
+      {tintHex && (
+        <div
+          className="absolute -right-24 -top-16 h-96 w-96 rounded-full opacity-55 blur-2xl"
+          style={{
+            background: `radial-gradient(circle, ${tintHex} 0%, transparent 70%)`,
+          }}
+        />
+      )}
       {/* Estrella superior izquierda y espiral inferior derecha comunes en libreta */}
       <svg
         className="doodle-brillar absolute left-4 top-20 h-14 w-14 sm:left-10"
@@ -21,7 +36,7 @@ export function FondoTematico({ apartado, materiaId }: FondoTematicoProps) {
       >
         <polygon
           points="30,6 36,21 52,23 40,34 43,50 30,42 17,50 20,34 8,23 24,21"
-          fill="#D69A3F"
+          fill={accentHex}
           fillOpacity="0.35"
           stroke="#123850"
           strokeOpacity="0.35"
@@ -138,7 +153,7 @@ export function FondoTematico({ apartado, materiaId }: FondoTematicoProps) {
       >
         <path
           d="M8 44 Q24 14 40 40 T72 34 T90 22"
-          stroke="#D69A3F"
+          stroke={accentHex}
           strokeWidth="2.6"
           strokeLinecap="round"
         />

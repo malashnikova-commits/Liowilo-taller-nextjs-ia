@@ -14,6 +14,11 @@ import {
   PHYSICS_FIELDS,
 } from "@/data/fields";
 import type { CurriculumField, FieldProgressState } from "@/data/fieldsTypes";
+import {
+  FAMILIAS_CROMATICAS,
+  obtenerPaletaCampo,
+  obtenerPaletaEtapa,
+} from "@/lib/fields/paletaCampos";
 
 type ModoVista = "ruta" | "video" | "dag";
 type SubFiltroRuta = "integrado" | "matematica" | "fisica";
@@ -27,6 +32,7 @@ export function Hub52Campos({
 }) {
   const [modo, setModo] = useState<ModoVista>("ruta");
   const [subFiltro, setSubFiltro] = useState<SubFiltroRuta>("integrado");
+  const [familiaFiltro, setFamiliaFiltro] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState<string>("");
 
   const resumen = useMemo(() => {
@@ -66,6 +72,8 @@ export function Hub52Campos({
   const ultimoCampo = ultimoCampoId ? getFieldById(ultimoCampoId) : undefined;
 
   const coincideBusqueda = (f: CurriculumField, q: string) => {
+    const pal = obtenerPaletaCampo(f.id);
+    if (familiaFiltro && pal.familiaId !== familiaFiltro) return false;
     if (!q) return true;
     const t = q.trim().toLowerCase();
     return (
@@ -73,6 +81,7 @@ export function Hub52Campos({
       f.nombreEs.toLowerCase().includes(t) ||
       f.nombreEn.toLowerCase().includes(t) ||
       f.etapaTitulo.toLowerCase().includes(t) ||
+      pal.tonoNombre.toLowerCase().includes(t) ||
       f.slug.toLowerCase().includes(t)
     );
   };
@@ -100,15 +109,15 @@ export function Hub52Campos({
       math: agrupar(listaMath),
       fis: agrupar(listaFis),
     };
-  }, [subFiltro, busqueda]);
+  }, [subFiltro, busqueda, familiaFiltro]);
 
   const videoFiltrados = useMemo(() => {
     return MATH_FIELDS_BY_VIDEO.filter((f) => coincideBusqueda(f, busqueda));
-  }, [busqueda]);
+  }, [busqueda, familiaFiltro]);
 
   const fisAcopladaFiltrada = useMemo(() => {
     return PHYSICS_FIELDS.filter((f) => coincideBusqueda(f, busqueda));
-  }, [busqueda]);
+  }, [busqueda, familiaFiltro]);
 
   const obtenerPrerrequisitosFaltantes = (f: CurriculumField): string[] => {
     const todos = [...f.prerrequisitosMath, ...(f.prerrequisitosFis ?? [])];
@@ -123,74 +132,103 @@ export function Hub52Campos({
     const medallas = prog?.medallas ?? 0;
     const nivelesCount = prog?.nivelesCompletados.length ?? 0;
     const faltantes = obtenerPrerrequisitosFaltantes(f);
-    const esMath = f.disciplina === "matematica";
+    const paleta = obtenerPaletaCampo(f.id);
 
     return (
       <div
         key={f.id}
-        className="flex flex-col justify-between rounded-2xl border-2 border-[#123850] bg-[#FEFEFA] p-4 shadow-[4px_4px_0px_#123850]"
+        style={{ backgroundColor: paleta.cardBg }}
+        className="tarjeta-campo-pastel flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-[#123850] shadow-[4px_4px_0px_#123850]"
       >
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`rounded-lg border-2 border-[#123850] px-2 py-0.5 font-mono text-xs font-black text-[#123850] ${
-                  esMath ? "bg-[#2DC5F4]/25" : "bg-[#D69A3F]/30"
-                }`}
-              >
-                {f.id}
+        <div
+          className="h-2 w-full border-b-2 border-[#123850]"
+          style={{ backgroundColor: paleta.badgeBg }}
+        />
+        <div className="flex flex-1 flex-col justify-between p-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  style={{ backgroundColor: paleta.badgeBg }}
+                  className="rounded-lg border-2 border-[#123850] px-2 py-0.5 font-mono text-xs font-black text-[#123850]"
+                >
+                  {f.id}
+                </span>
+                {badgeExtra && (
+                  <span
+                    style={{ backgroundColor: paleta.surfaceTint }}
+                    className="rounded-lg border border-[#123850]/35 px-2 py-0.5 font-mono text-[11px] font-bold text-[#123850]"
+                  >
+                    {badgeExtra}
+                  </span>
+                )}
+                {f.idVideo && !badgeExtra && (
+                  <span
+                    style={{ backgroundColor: paleta.surfaceTint }}
+                    className="rounded-lg border border-[#123850]/25 px-2 py-0.5 font-mono text-[11px] font-bold text-[#123850]"
+                  >
+                    Video #{f.idVideo}
+                  </span>
+                )}
+              </div>
+
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-[#123850]">
+                <IconoDoodle nombre="estrella" size={14} />
+                {medallas}/3
               </span>
-              {badgeExtra && (
-                <span className="rounded-lg border border-[#123850]/30 bg-[#123850]/5 px-2 py-0.5 font-mono text-[11px] font-bold text-[#355870]">
-                  {badgeExtra}
-                </span>
-              )}
-              {f.idVideo && !badgeExtra && (
-                <span className="rounded-lg border border-[#123850]/25 px-2 py-0.5 font-mono text-[11px] font-bold text-[#355870]">
-                  Video #{f.idVideo}
-                </span>
+            </div>
+
+            <div>
+              <h4 className="text-base font-black leading-snug text-[#123850]">{f.nombreEs}</h4>
+              <p className="text-xs font-semibold text-[#355870]">{f.nombreEn}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                style={{ backgroundColor: paleta.surfaceTint }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#123850]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#123850]"
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-full border border-[#123850]"
+                  style={{ backgroundColor: paleta.accent }}
+                />
+                {paleta.tonoNombre}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#355870]">
+              <span>Niveles: {nivelesCount}/4</span>
+              <span>·</span>
+              <span>{f.metodosClave.length} métodos</span>
+              {prog?.laboratorioExplorado && (
+                <>
+                  <span>·</span>
+                  <span className="text-[#1B9E5A]">Lab ✓</span>
+                </>
               )}
             </div>
 
-            <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-[#123850]">
-              <IconoDoodle nombre="estrella" size={14} />
-              {medallas}/3
-            </span>
-          </div>
-
-          <div>
-            <h4 className="text-base font-black leading-snug text-[#123850]">{f.nombreEs}</h4>
-            <p className="text-xs font-semibold text-[#355870]">{f.nombreEn}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#355870]">
-            <span>Niveles: {nivelesCount}/4</span>
-            <span>·</span>
-            <span>{f.metodosClave.length} métodos</span>
-            {prog?.laboratorioExplorado && (
-              <>
-                <span>·</span>
-                <span className="text-[#1B9E5A]">Lab ✓</span>
-              </>
+            {faltantes.length > 0 && (
+              <p
+                style={{ backgroundColor: paleta.surfaceTint }}
+                className="rounded-lg border border-[#123850]/30 px-2.5 py-1 text-[11px] font-bold text-[#123850]"
+              >
+                Prerrequisitos sugeridos: {faltantes.slice(0, 4).join(", ")}
+                {faltantes.length > 4 ? ` (+${faltantes.length - 4})` : ""}
+              </p>
             )}
           </div>
 
-          {faltantes.length > 0 && (
-            <p className="rounded-lg border border-[#D69A3F] bg-[#D69A3F]/15 px-2.5 py-1 text-[11px] font-bold text-[#123850]">
-              Prerrequisitos sugeridos: {faltantes.slice(0, 4).join(", ")}
-              {faltantes.length > 4 ? ` (+${faltantes.length - 4})` : ""}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-4 pt-2">
-          <Link
-            href={`/campo/${f.slug}`}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3 py-2 text-xs font-black text-[#123850] transition-colors hover:bg-[#D69A3F]/20"
-          >
-            <span>Explorar Campo</span>
-            <span aria-hidden="true">→</span>
-          </Link>
+          <div className="mt-4 pt-2">
+            <Link
+              href={`/campo/${f.slug}`}
+              style={{ backgroundColor: paleta.surfaceTint }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#123850] px-3 py-2 text-xs font-black text-[#123850] transition-transform hover:-translate-y-0.5"
+            >
+              <span>Explorar Campo</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -199,10 +237,10 @@ export function Hub52Campos({
   return (
     <div className="space-y-6">
       {/* Tablero de Progreso Global */}
-      <SketchCard variant="principal" className="p-5 sm:p-6">
+      <SketchCard variant="principal" className="bg-[#FBF6EA] p-5 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#2DC5F4]/20 px-3 py-1 text-xs font-black text-[#123850]">
+            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#F7E8C8] px-3 py-1 text-xs font-black text-[#123850]">
               <IconoDoodle nombre="campus" size={16} />
               <span>Mapa Maestro · 52 Campos (32 Matemática + 20 Física)</span>
             </div>
@@ -250,10 +288,52 @@ export function Hub52Campos({
             <span>Física: {resumen.fisIniciados}/20</span>
           </div>
         </div>
+
+        {/* Leyenda interactiva de familias crema/pastel */}
+        <div className="mt-4 border-t-2 border-dashed border-[#123850]/20 pt-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-black uppercase text-[#355870]">
+              Paleta Pastel por Familia y Variantes:
+            </span>
+            {familiaFiltro && (
+              <button
+                type="button"
+                onClick={() => setFamiliaFiltro(null)}
+                className="cursor-pointer rounded-lg border border-[#123850] bg-[#FEFEFA] px-2 py-0.5 font-mono text-[11px] font-black text-[#123850]"
+              >
+                Mostrar todas
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {FAMILIAS_CROMATICAS.map((fam) => {
+              const activa = familiaFiltro === fam.id;
+              return (
+                <button
+                  key={fam.id}
+                  type="button"
+                  onClick={() => setFamiliaFiltro(activa ? null : fam.id)}
+                  aria-pressed={activa}
+                  title={`${fam.etiqueta}: ${fam.ejemplo}`}
+                  style={{ backgroundColor: fam.muestraBg }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 px-2.5 py-1 text-[11px] font-black text-[#123850] transition-transform hover:-translate-y-0.5 ${
+                    activa ? "border-[#123850] shadow-[2px_2px_0px_#123850]" : "border-[#123850]/45"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full border border-[#123850]"
+                    style={{ backgroundColor: fam.accent }}
+                  />
+                  <span>{fam.etiqueta}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </SketchCard>
 
       {/* Selector de Modo y Buscador */}
-      <SketchCard variant="subtarjeta" className="p-4">
+      <SketchCard variant="subtarjeta" className="bg-[#FBF6EA] p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
             {(
@@ -333,19 +413,31 @@ export function Hub52Campos({
               <h3 className="text-lg font-black text-[#123850]">
                 Matemática · 6 Etapas Progresivas (M01–M32)
               </h3>
-              {gruposRuta.math.map((grupo) => (
-                <div key={`math-${grupo.etapa}`} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg border-2 border-[#123850] bg-[#2DC5F4]/25 px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]">
-                      Etapa {grupo.etapa}
-                    </span>
-                    <span className="text-sm font-black text-[#123850]">{grupo.titulo}</span>
+              {gruposRuta.math.map((grupo) => {
+                const palEtapa = obtenerPaletaEtapa(grupo.etapa);
+                return (
+                  <div key={`math-${grupo.etapa}`} className="space-y-3">
+                    <div
+                      style={{
+                        backgroundColor: palEtapa.bg,
+                        borderBottomColor: palEtapa.accent,
+                      }}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#123850] border-b-4 px-3 py-2"
+                    >
+                      <span
+                        style={{ backgroundColor: palEtapa.badgeBg }}
+                        className="rounded-lg border-2 border-[#123850] px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]"
+                      >
+                        Etapa {grupo.etapa}
+                      </span>
+                      <span className="text-sm font-black text-[#123850]">{grupo.titulo}</span>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {grupo.items.map((f) => renderTarjetaCampo(f))}
+                    </div>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {grupo.items.map((f) => renderTarjetaCampo(f))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </section>
           )}
 
@@ -354,19 +446,31 @@ export function Hub52Campos({
               <h3 className="text-lg font-black text-[#123850]">
                 Física · 5 Etapas Acopladas (F01–F20)
               </h3>
-              {gruposRuta.fis.map((grupo) => (
-                <div key={`fis-${grupo.etapa}`} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg border-2 border-[#123850] bg-[#D69A3F]/30 px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]">
-                      Etapa {grupo.etapa}
-                    </span>
-                    <span className="text-sm font-black text-[#123850]">{grupo.titulo}</span>
+              {gruposRuta.fis.map((grupo) => {
+                const palEtapa = obtenerPaletaEtapa(grupo.etapa);
+                return (
+                  <div key={`fis-${grupo.etapa}`} className="space-y-3">
+                    <div
+                      style={{
+                        backgroundColor: palEtapa.bg,
+                        borderBottomColor: palEtapa.accent,
+                      }}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#123850] border-b-4 px-3 py-2"
+                    >
+                      <span
+                        style={{ backgroundColor: palEtapa.badgeBg }}
+                        className="rounded-lg border-2 border-[#123850] px-2.5 py-0.5 font-mono text-xs font-black text-[#123850]"
+                      >
+                        Etapa {grupo.etapa}
+                      </span>
+                      <span className="text-sm font-black text-[#123850]">{grupo.titulo}</span>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {grupo.items.map((f) => renderTarjetaCampo(f))}
+                    </div>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {grupo.items.map((f) => renderTarjetaCampo(f))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </section>
           )}
 

@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IconoDoodle } from "@/components/sketch/IlustracionesDoodle";
 import { playPop, playToggle } from "@/lib/sonidosGlobal";
-import { esEntornoLocalNavegador } from "@/lib/storage/powershellBridge";
-import { supabaseConfigurado } from "@/lib/supabase";
 
 export function CompartirEnlace() {
   const [abierto, setAbierto] = useState(false);
@@ -14,11 +12,11 @@ export function CompartirEnlace() {
 
   const contenedorRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const nubeActiva = supabaseConfigurado();
 
   useEffect(() => {
     setUrlActual(window.location.href);
-    setEsLocal(esEntornoLocalNavegador());
+    const host = window.location.hostname;
+    setEsLocal(host === "localhost" || host === "127.0.0.1" || host === "");
   }, [abierto]);
 
   useEffect(() => {
@@ -83,7 +81,7 @@ export function CompartirEnlace() {
               {esLocal ? "Local (localhost)" : "Enlace público"}
             </span>
             <span className="rounded-lg border border-[#123850]/30 bg-[#FEFEFA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#123850]/70">
-              {nubeActiva ? "Nube activa" : "Solo navegador"}
+              100% Local-First
             </span>
           </div>
 

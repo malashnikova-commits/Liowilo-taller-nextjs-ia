@@ -26,6 +26,7 @@ import {
   homologarProgresoA52Campos,
   registrarAvanceEnCampo,
 } from "@/lib/fields/homologacion";
+import { obtenerPaletaCampo } from "@/lib/fields/paletaCampos";
 import { SoundManager } from "@/lib/SoundManager";
 import {
   cargarProgresoLocal,
@@ -46,30 +47,35 @@ const NIVELES_META: {
   titulo: string;
   subtitulo: string;
   borde: string;
+  fondoPastel: string;
 }[] = [
   {
     key: "basico",
     titulo: "Nivel 1 · Básico",
     subtitulo: "Fundamentos e intuición operativa",
     borde: "border-[#1B9E5A]",
+    fondoPastel: "#F2FBF5",
   },
   {
     key: "intermedio",
     titulo: "Nivel 2 · Intermedio",
     subtitulo: "Técnicas estándar y modelado",
     borde: "border-[#2DC5F4]",
+    fondoPastel: "#F1F8FE",
   },
   {
     key: "avanzado",
     titulo: "Nivel 3 · Avanzado",
     subtitulo: "Rigor universitario y teoremas centrales",
     borde: "border-[#D69A3F]",
+    fondoPastel: "#FFF8E6",
   },
   {
     key: "frontera",
     titulo: "Nivel 4 · Frontera",
     subtitulo: "Investigación contemporánea y síntesis",
-    borde: "border-[#123850]",
+    borde: "border-[#6C4FB3]",
+    fondoPastel: "#F7F4FE",
   },
 ];
 
@@ -162,6 +168,7 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
   const estadoCampo = fieldsProgress[field.id] ?? crearFieldProgressVacio(field.id);
 
   const exercises = useMemo(() => getAPBExercisesForField(field), [field]);
+  const paleta = useMemo(() => obtenerPaletaCampo(field.id), [field.id]);
   const mentor = useMemo(() => obtenerMentor(field.mentorId), [field.mentorId]);
   const { anterior: campoAnterior, siguiente: campoSiguiente } = useMemo(
     () => getAdjacentFields(field.id),
@@ -316,20 +323,33 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-6 px-4 py-6 sm:py-8">
-      <FondoTematico apartado="materia" />
+      <FondoTematico apartado="materia" accentHex={paleta.accent} tintHex={paleta.surfaceTint} />
 
       {/* Migas de pan y enlace directo al Mapa Maestro */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-3.5 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FBF6EA] px-3.5 py-1.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
         >
           ← Volver al Mapa de 52 Campos
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg border-2 border-[#123850] bg-[#D69A3F] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]">
+          <span
+            style={{ backgroundColor: paleta.badgeBg }}
+            className="rounded-lg border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]"
+          >
             {field.disciplina === "matematica" ? "Matemática" : "Física"} · {field.id}
+          </span>
+          <span
+            style={{ backgroundColor: paleta.surfaceTint }}
+            className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]"
+          >
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full border border-[#123850]"
+              style={{ backgroundColor: paleta.accent }}
+            />
+            {paleta.tonoNombre}
           </span>
           <span className="rounded-lg border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]">
             Etapa {field.etapa}: {field.etapaTitulo}
@@ -338,7 +358,10 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
             Ruta #{field.idRuta}
           </span>
           {typeof field.idVideo === "number" && (
-            <span className="rounded-lg border-2 border-[#123850] bg-[#2DC5F4]/25 px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]">
+            <span
+              style={{ backgroundColor: paleta.surfaceTint }}
+              className="rounded-lg border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850]"
+            >
               Video #{field.idVideo}
             </span>
           )}
@@ -346,11 +369,23 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
       </div>
 
       {/* Cabecera del Campo y Mentor Histórico */}
-      <SketchCard variant="principal" className="relative z-10 space-y-5 p-5 sm:p-6">
+      <div
+        style={
+          {
+            backgroundColor: paleta.cardBg,
+            "--campo-cinta": paleta.badgeBg,
+            "--campo-acento": paleta.accent,
+            "--campo-pastel": paleta.surfaceTint,
+          } as React.CSSProperties
+        }
+        className="cinta-pastel relative z-10 space-y-5 rounded-3xl border-[3px] border-[#123850] p-5 text-[#123850] shadow-[6px_6px_0px_#123850] sm:p-6"
+      >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <h1 className="text-2xl font-black text-[#123850] sm:text-3xl">{field.nombreEs}</h1>
-            <p className="font-mono text-xs font-bold text-[#355870]">{field.nombreEn}</p>
+            <p className="font-mono text-xs font-bold text-[#355870]">
+              {field.nombreEn} · {paleta.familiaNombre}
+            </p>
 
             {/* Barra de dominio del campo */}
             <div className="max-w-md space-y-1.5 pt-2">
@@ -365,10 +400,10 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
                 aria-valuenow={pctDominio}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="h-3 overflow-hidden rounded-full border-2 border-[#123850] bg-[#123850]/10 p-0.5"
+                className="h-3.5 overflow-hidden rounded-full border-2 border-[#123850] bg-[#FEFEFA] p-0.5"
               >
                 <div
-                  className="h-full rounded-full bg-[#1B9E5A] transition-all duration-300"
+                  className="barra-rayada-pastel h-full rounded-full transition-all duration-300"
                   style={{ width: `${pctDominio}%` }}
                 />
               </div>
@@ -376,7 +411,10 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
           </div>
 
           {/* Mentor histórico asignado */}
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-[#123850] bg-[#FEFEFA] p-3.5 shadow-[3px_3px_0px_#123850] lg:max-w-sm">
+          <div
+            style={{ backgroundColor: paleta.surfaceTint }}
+            className="flex items-center gap-3 rounded-2xl border-2 border-[#123850] p-3.5 shadow-[3px_3px_0px_#123850] lg:max-w-sm"
+          >
             <div className="shrink-0 rounded-full border-2 border-[#123850] bg-[#FEFEFA] p-0.5">
               <RetratoMentorSVG mentorId={mentor.id} size={48} />
             </div>
@@ -402,17 +440,25 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {prerrequisitos.map((pre) => (
-                  <Link
-                    key={pre.id}
-                    href={`/campo/${pre.slug}`}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-[#123850] bg-[#FEFEFA] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850] hover:bg-[#D69A3F]/25"
-                  >
-                    <span>{pre.id}</span>
-                    <span>·</span>
-                    <span>{pre.nombreEs}</span>
-                  </Link>
-                ))}
+                {prerrequisitos.map((pre) => {
+                  const prePal = obtenerPaletaCampo(pre.id);
+                  return (
+                    <Link
+                      key={pre.id}
+                      href={`/campo/${pre.slug}`}
+                      style={{ backgroundColor: prePal.surfaceTint }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850] transition-transform hover:-translate-y-0.5"
+                    >
+                      <span
+                        className="inline-block h-2 w-2 rounded-full border border-[#123850]"
+                        style={{ backgroundColor: prePal.accent }}
+                      />
+                      <span>{pre.id}</span>
+                      <span>·</span>
+                      <span>{pre.nombreEs}</span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -427,23 +473,31 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {desbloqueados.map((des) => (
-                  <Link
-                    key={des.id}
-                    href={`/campo/${des.slug}`}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-[#123850] bg-[#D69A3F]/20 px-2.5 py-1 font-mono text-[11px] font-black text-[#123850] hover:bg-[#D69A3F]/40"
-                  >
-                    <span>{des.id}</span>
-                    <span>·</span>
-                    <span>{des.nombreEs}</span>
-                    <span>→</span>
-                  </Link>
-                ))}
+                {desbloqueados.map((des) => {
+                  const desPal = obtenerPaletaCampo(des.id);
+                  return (
+                    <Link
+                      key={des.id}
+                      href={`/campo/${des.slug}`}
+                      style={{ backgroundColor: desPal.surfaceTint }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#123850] px-2.5 py-1 font-mono text-[11px] font-black text-[#123850] transition-transform hover:-translate-y-0.5"
+                    >
+                      <span
+                        className="inline-block h-2 w-2 rounded-full border border-[#123850]"
+                        style={{ backgroundColor: desPal.accent }}
+                      />
+                      <span>{des.id}</span>
+                      <span>·</span>
+                      <span>{des.nombreEs}</span>
+                      <span>→</span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
-      </SketchCard>
+      </div>
 
       {mensajeFeedback && (
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-2.5 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850]">
@@ -481,9 +535,8 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
               setTab(item.id);
             }}
             aria-pressed={tab === item.id}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-3.5 py-2 font-mono text-xs font-black shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5 ${
-              tab === item.id ? "bg-[#D69A3F] text-[#123850]" : "bg-[#FEFEFA] text-[#123850]"
-            }`}
+            style={{ backgroundColor: tab === item.id ? paleta.badgeBg : "#FEFEFA" }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#123850] px-3.5 py-2 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
           >
             <IconoDoodle nombre={item.icono} size={14} />
             <span>{item.label}</span>
@@ -500,10 +553,10 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
               const dominado = estadoCampo.nivelesCompletados.includes(niv.key);
 
               return (
-                <SketchCard
+                <div
                   key={niv.key}
-                  variant="subtarjeta"
-                  className={`flex flex-col justify-between gap-4 border-l-8 ${niv.borde} p-5`}
+                  style={{ backgroundColor: niv.fondoPastel }}
+                  className={`flex flex-col justify-between gap-4 rounded-2xl border-[2.5px] border-[#123850] border-l-8 ${niv.borde} p-5 text-[#123850] shadow-[4px_4px_0px_#123850]`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
@@ -550,7 +603,7 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
                   >
                     {dominado ? "Nivel marcado como dominado ✓" : "Marcar nivel como dominado"}
                   </button>
-                </SketchCard>
+                </div>
               );
             })}
           </div>
@@ -753,7 +806,8 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
         {campoAnterior ? (
           <Link
             href={`/campo/${campoAnterior.slug}`}
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#FEFEFA] px-4 py-2 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
+            style={{ backgroundColor: obtenerPaletaCampo(campoAnterior.id).cardBg }}
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
           >
             ← Campo Anterior en la Ruta ({campoAnterior.id}: {campoAnterior.nombreEs})
           </Link>
@@ -766,7 +820,8 @@ export function CampoDetalleClient({ field }: { field: CurriculumField }) {
         {campoSiguiente ? (
           <Link
             href={`/campo/${campoSiguiente.slug}`}
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] bg-[#D69A3F] px-4 py-2 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
+            style={{ backgroundColor: obtenerPaletaCampo(campoSiguiente.id).badgeBg }}
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-[#123850] px-4 py-2 font-mono text-xs font-black text-[#123850] shadow-[3px_3px_0px_#123850] transition-transform duration-150 hover:-translate-y-0.5"
           >
             Siguiente Campo en la Ruta ({campoSiguiente.id}: {campoSiguiente.nombreEs}) →
           </Link>

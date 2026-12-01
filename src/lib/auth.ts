@@ -17,7 +17,6 @@ import {
   type EstadoDinamicasUsuario,
 } from "@/lib/progreso/dinamicas";
 import type { MapaProgresoNodos } from "@/lib/progreso/reglasMedallas";
-import { getSupabase, supabaseConfigurado } from "@/lib/supabase";
 
 export type RolPlataforma = "alumnado" | "tutor";
 
@@ -27,7 +26,7 @@ export interface UsuarioSesion {
   alias: string;
   avatar: string;
   rol: RolPlataforma;
-  modo: "supabase" | "local";
+  modo: "local";
   createdAt: string;
 }
 
@@ -395,33 +394,6 @@ export async function registrarUsuario(params: {
     return { ok: false, error: "Esta cuenta ya está habilitada. Entra desde Iniciar sesión." };
   }
 
-  if (supabaseConfigurado() && idNorm.includes("@")) {
-    const supabase = getSupabase();
-    if (supabase) {
-      const { data, error } = await supabase.auth.signUp({
-        email: idNorm,
-        password: params.password,
-        options: {
-          data: { alias, avatar: params.avatar, rol: params.rol },
-        },
-      });
-      if (error) return { ok: false, error: error.message };
-      if (data.user) {
-        const sesion: UsuarioSesion = {
-          userId: data.user.id,
-          identificador: idNorm,
-          alias,
-          avatar: params.avatar,
-          rol: params.rol,
-          modo: "supabase",
-          createdAt: new Date().toISOString(),
-        };
-        guardarSesionActivaLocal(sesion);
-        return { ok: true, usuario: sesion };
-      }
-    }
-  }
-
   const predefinida = CUENTAS_PREDEFINIDAS.find((c) => c.identificador === idNorm);
   if (predefinida) {
     const hashCalculado = await derivarPBKDF2Hex(params.password, predefinida.saltHex);
@@ -485,30 +457,6 @@ export async function iniciarSesionUsuario(params: {
     return { ok: false, error: "Completa usuario y contraseña." };
   }
 
-  if (supabaseConfigurado() && idNorm.includes("@")) {
-    const supabase = getSupabase();
-    if (supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: idNorm,
-        password: params.password,
-      });
-      if (!error && data.user) {
-        const meta = data.user.user_metadata ?? {};
-        const sesion: UsuarioSesion = {
-          userId: data.user.id,
-          identificador: idNorm,
-          alias: String(meta.alias || idNorm.split("@")[0]),
-          avatar: String(meta.avatar || "cohete"),
-          rol: meta.rol === "tutor" ? "tutor" : "alumnado",
-          modo: "supabase",
-          createdAt: data.user.created_at || new Date().toISOString(),
-        };
-        guardarSesionActivaLocal(sesion);
-        return { ok: true, usuario: sesion };
-      }
-    }
-  }
-
   const predefinida = CUENTAS_PREDEFINIDAS.find((c) => c.identificador === idNorm);
   if (predefinida) {
     const hashCalculado = await derivarPBKDF2Hex(params.password, predefinida.saltHex);
@@ -553,11 +501,5 @@ export async function iniciarSesionUsuario(params: {
 }
 
 export async function cerrarSesionUsuario(): Promise<void> {
-  if (supabaseConfigurado()) {
-    const supabase = getSupabase();
-    if (supabase) {
-      await supabase.auth.signOut().catch(() => {});
-    }
-  }
   guardarSesionActivaLocal(null);
 }
