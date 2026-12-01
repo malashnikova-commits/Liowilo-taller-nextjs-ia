@@ -440,6 +440,13 @@ export function IconTooltipButton({
   tooltipPos = "top",
   type = "button",
 }: IconTooltipButtonProps) {
+  const hasCustomBg = /\bbg-\[/.test(className);
+  const toneClass = hasCustomBg
+    ? ""
+    : active
+      ? "bg-[#1E6BFF] text-[#FEFEFA]"
+      : "bg-[#FEFEFA] text-[#123850]";
+
   return (
     <button
       type={type}
@@ -448,11 +455,9 @@ export function IconTooltipButton({
       data-tooltip={tooltip}
       data-tooltip-pos={tooltipPos === "bottom" ? "bottom" : undefined}
       aria-label={tooltip}
-      className={`doodle-btn relative inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-extrabold transition-colors ${
-        active
-          ? "bg-[#1E6BFF] text-[#FEFEFA]"
-          : "bg-[#FEFEFA] text-[#123850]"
-      } ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className}`}
+      className={`doodle-btn relative inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-extrabold transition-colors ${toneClass} ${
+        disabled ? "cursor-not-allowed opacity-50" : ""
+      } ${className}`}
     >
       <PureIcon name={icon} size={size} filled={filled} />
       {label ? <span>{label}</span> : null}
