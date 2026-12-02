@@ -1,0 +1,184 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{softmint}{HTML}{1B9E5A}
+\definecolor{coralalert}{HTML}{E05347}
+\definecolor{codebg}{HTML}{FBF6EA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=gibraltar,
+  pdftitle={Reporte 07: Homologacion Curricular 15 Materias vs 52 Campos}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  keywordstyle=\color{gibraltar}\bfseries,
+  commentstyle=\color{softmint!80!black},
+  stringstyle=\color{goldcoast!80!black}
+}
+
+\tcbset{
+  colback=babypowder,
+  colframe=gibraltar,
+  boxrule=0.8pt,
+  arc=3pt
+}
+
+\title{\textbf{Reporte Técnico 07: Homologación Curricular entre las 15 Materias STEM (75 Nodos) y los 52 Campos Universitarios (208 Nodos APB)}}
+\author{Especialista en Arquitectura y Estado}
+\date{Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este reporte examina la coherencia curricular y de metadatos entre las dos mallas académicas activas en \texttt{taller-nextjs-ia}: el mapa compacto de 15 materias STEM (\texttt{STEM\_SUBJECTS\_15} en \texttt{src/data/stemCatalog110.ts}, con $15 \times 5 = 75$ nodos interactivos) y la malla universitaria de 52 campos (\texttt{CURRICULUM\_FIELDS} en \texttt{src/data/fields.ts}, compuesta por 32 campos de Matemática \texttt{M01}--\texttt{M32} y 20 de Física \texttt{F01}--\texttt{F20}, con $52 \times 4 = 208$ módulos APB). Se documenta una brecha de cobertura de 37 campos sin correspondencia directa, la desconexión de \texttt{homologarProgresoA52Campos} respecto a \texttt{appStore.ts}, una colisión de identidades en \texttt{MENTOR\_NAMES} (\texttt{men\_03}, \texttt{men\_04}, \texttt{men\_06}) y el acierto formal del grafo acíclico dirigido (\texttt{verifyCurriculumDAG}).
+\end{abstract}
+
+\section{Divergencia Curricular: 15 Materias (75 Nodos) vs. 52 Campos (208 Nodos APB)}
+Mientras que la vista principal \texttt{/} presenta una ruta lineal de 15 materias (\texttt{mat\_01}--\texttt{mat\_15}) con 5 nodos cada una (75 nodos en 5 dinámicas: \texttt{multiple-choice}, \texttt{open-input}, \texttt{tinder-swipe}, \texttt{forced-binary} y \texttt{fill-blanks}), la arquitectura universitaria en \texttt{src/data/fields.ts} modela 52 campos distribuidos en 6 etapas matemáticas y 5 etapas físicas, respaldados por 208 módulos de Aprendizaje Basado en Problemas (\texttt{fieldsAPBExercises.ts}, 4 niveles por campo: básico, intermedio, avanzado y frontera).
+
+\begin{table}[h!]
+\centering
+\caption{Comparativa estructural de las dos mallas curriculares activas.}
+\label{tab:mallas_curriculares}
+\begin{tabularx}{\textwidth}{lrrX}
+\toprule
+\textbf{Malla Curricular} & \textbf{Unidades} & \textbf{Nodos / Módulos} & \textbf{Fuente de Datos y Cobertura} \\
+\midrule
+15 Materias STEM (\texttt{/}) & 15 & 75 nodos & \texttt{stemCatalog110.ts} (\texttt{mat\_01}--\texttt{mat\_15}); enlaza a 11 \texttt{M*} y 4 \texttt{F*}. \\
+52 Campos (\texttt{/campo/[slug]}) & 52 & 208 APB & \texttt{fields.ts} + \texttt{fieldsAPBExercises.ts}; 32 \texttt{M01}--\texttt{M32}, 20 \texttt{F01}--\texttt{F20}. \\
+Brecha sin enlace en \texttt{/} & 37 & 148 APB & 21 campos de Matemática y 16 de Física sin nodo en \texttt{STEM\_SUBJECTS\_15}. \\
+Catálogo legado (18 mat.) & 18 & Variable & \texttt{catalogo12Materias.ts}; único origen leído por \texttt{homologarProgresoA52Campos}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El análisis de \texttt{src/lib/fields/homologacion.ts} revela una asimetría adicional: la función \texttt{homologarProgresoA52Campos(progreso)} traduce únicamente el mapa legado \texttt{MateriaId} de 18 materias (\texttt{aritmetica}, \texttt{dominio-espanol}, \texttt{topologia}, etc.) hacia \texttt{fieldsProgress}, pero ignora por completo el mapa \texttt{academic.nodeProgress} de las 15 materias STEM almacenado en \texttt{src/store/appStore.ts}. En consecuencia, completar los 5 nodos de una materia en \texttt{MetaShell} no desbloquea ni acredita avance en su \texttt{campoId} homólogo (por ejemplo, \texttt{mat\_07} $\rightarrow$ \texttt{M06} Cálculo).
+
+En términos de cobertura exacta, los 15 enlaces \texttt{campoId} declarados en \texttt{STEM\_SUBJECTS\_15} corresponden a 11 campos de Matemática (\texttt{M01}, \texttt{M02}, \texttt{M03}, \texttt{M04}, \texttt{M05}, \texttt{M06}, \texttt{M07}, \texttt{M08}, \texttt{M12}, \texttt{M14}, \texttt{M20}) y 4 campos de Física (\texttt{F01}, \texttt{F03}, \texttt{F04}, \texttt{F09}). Quedan sin acceso directo desde la ruta principal 21 campos matemáticos (\texttt{M09}--\texttt{M11}, \texttt{M13}, \texttt{M15}--\texttt{M19}, \texttt{M21}--\texttt{M32}) y 16 campos físicos (\texttt{F02}, \texttt{F05}--\texttt{F08}, \texttt{F10}--\texttt{F20}), accesibles únicamente mediante el componente \texttt{Hub52Campos}.
+
+\section{Desajuste de Identidades en \texttt{MENTOR\_NAMES} vs. \texttt{STEM\_MENTORS\_20}}
+La inspección cruzada entre \texttt{src/components/meta/MetaShell.tsx} (líneas 16--23) y \texttt{src/data/stemCatalog110.ts} (líneas 473--690) evidencia una colisión crítica en los identificadores de mentores históricos:
+
+\begin{table}[h!]
+\centering
+\caption{Colisión de nombres de mentores entre \texttt{MetaShell.tsx} y \texttt{stemCatalog110.ts}.}
+\label{tab:mentores_colision}
+\begin{tabularx}{\textwidth}{llll}
+\toprule
+\textbf{ID Mentor} & \textbf{\texttt{MENTOR\_NAMES} (\texttt{MetaShell.tsx})} & \textbf{\texttt{STEM\_MENTORS\_20} (\texttt{stemCatalog110.ts})} & \textbf{Estado} \\
+\midrule
+\texttt{men\_01} & Ing. Goyo & Ing. Goyo & Coincide \\
+\texttt{men\_02} & Ing. Goya & Ing. Goya & Coincide \\
+\texttt{men\_03} & \textbf{Ada Lovelace} & \textbf{Leonhard Euler} (Ada es \texttt{men\_10}) & \textbf{Desajuste} \\
+\texttt{men\_04} & \textbf{Carl Gauss} & \textbf{Isaac Newton} (Gauss es \texttt{men\_06}) & \textbf{Desajuste} \\
+\texttt{men\_05} & Emmy Noether & Emmy Noether & Coincide \\
+\texttt{men\_06} & \textbf{Richard Feynman} & \textbf{Carl F. Gauss} (Feynman es \texttt{men\_13}) & \textbf{Desajuste} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{tcolorbox}[title=Impacto Visual en el Perfil del Usuario]
+Cuando el usuario selecciona a \texttt{men\_03} en la galería de mentores (donde la ilustración GIF y la ficha muestran a \textbf{Leonhard Euler}), la barra superior de \texttt{MetaShell.tsx} consulta el diccionario local \texttt{MENTOR\_NAMES} y etiqueta al mentor activo como \textbf{Ada Lovelace}, generando inconsistencia visual y semántica entre la tarjeta del mentor y el encabezado.
+\end{tcolorbox}
+
+\section{Acierto Formal: Grafo Acíclico Dirigido (DAG) de 52 Nodos}
+En contraste con las divergencias anteriores, el núcleo curricular en \texttt{src/data/fields.ts} implementa una validación matemática formal de grafo acíclico dirigido (DAG). La función \texttt{buildCurriculumFields()} calcula la adyacencia inversa (\texttt{desbloquea}) a partir de \texttt{prerrequisitosMath} y \texttt{prerrequisitosFis}, mientras que \texttt{verifyCurriculumDAG()} ejecuta una búsqueda en profundidad (DFS) de tres colores ($0=\text{no visitado}$, $1=\text{en pila}$, $2=\text{visitado}$) para garantizar:
+\begin{equation}
+\text{isDAG} \iff \bigl(|\text{cycles}| = 0\bigr) \land \bigl(|\text{missingIds}| = 0\bigr), \quad |\text{CURRICULUM\_FIELDS}| = 52.
+\end{equation}
+
+\begin{lstlisting}[language=Java,caption={Verificacion formal de aciclicidad por DFS de tres colores en src/data/fields.ts.}]
+const depState = state.get(depId) ?? 0;
+if (depState === 1) {
+  const idx = stack.indexOf(depId);
+  cycles.push([...stack.slice(idx), depId]);
+} else if (depState === 0) {
+  dfs(depId);
+}
+\end{lstlisting}
+
+Además, \texttt{buildCurriculumFields()} construye automáticamente la adyacencia inversa (\texttt{desbloquea}) en tiempo de carga del módulo, evitando inconsistencias manuales entre prerrequisitos entrantes y salientes:
+
+\begin{lstlisting}[language=Java,caption={Calculo de adyacencia inversa desbloquea en src/data/fields.ts.}]
+for (const field of rawFields) {
+  const prereqs = [...field.prerrequisitosMath, ...(field.prerrequisitosFis ?? [])];
+  for (const prereqId of prereqs) {
+    const list = inverseAdj.get(prereqId);
+    if (list && !list.includes(field.id)) {
+      list.push(field.id);
+    }
+  }
+}
+\end{lstlisting}
+
+La Figura~\ref{fig:dag_extracto} muestra un extracto representativo del DAG validado, conectando fundamentos matemáticos con física teórica y computacional.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 1.3cm,
+  math/.style={draw=gibraltar, rounded corners=3pt, fill=codebg, thick, align=center, font=\footnotesize, minimum width=2.3cm, minimum height=0.65cm},
+  phys/.style={draw=softmint, rounded corners=3pt, fill=softmint!10, thick, align=center, font=\footnotesize, minimum width=2.3cm, minimum height=0.65cm},
+  edge/.style={-{Stealth[length=2.2mm]}, thick, draw=gibraltar}
+]
+  \node[math] (m01) {\texttt{M01} Geometría};
+  \node[math, right=of m01] (m06) {\texttt{M06} Cálculo};
+  \node[math, right=of m06] (m07) {\texttt{M07} Álg. Lineal};
+  \node[math, below=0.8cm of m06] (m14) {\texttt{M14} EDO};
+  \node[phys, right=of m07] (f01) {\texttt{F01} Mec. Clásica};
+  \node[phys, below=0.8cm of f01] (f09) {\texttt{F09} Cuántica};
+
+  \draw[edge] (m01) -- (m06);
+  \draw[edge] (m06) -- (m07);
+  \draw[edge] (m06) -- (m14);
+  \draw[edge] (m07) -- (f01);
+  \draw[edge] (m07) -- (f09);
+  \draw[edge] (m14) -- (f09);
+  \draw[edge] (f01) -- (f09);
+\end{tikzpicture}
+\caption{Extracto del DAG curricular de 52 nodos (\texttt{M01}--\texttt{M32}, \texttt{F01}--\texttt{F20}) verificado por \texttt{verifyCurriculumDAG()}.}
+\label{fig:dag_extracto}
+\end{figure}
+
+\section{Recomendaciones Accionables de Homologación}
+\begin{table}[h!]
+\centering
+\caption{Acciones prioritarias para alinear catálogos, mentores y progreso.}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Prioridad} & \textbf{Archivo Afectado} & \textbf{Acción Correctiva} \\
+\midrule
+P0 & \texttt{src/components/meta/MetaShell.tsx} & Eliminar el mapa estático \texttt{MENTOR\_NAMES} (líneas 16--23) y derivarlo directamente de \texttt{STEM\_MENTORS\_20} en \texttt{stemCatalog110.ts}. \\
+P1 & \texttt{src/lib/fields/homologacion.ts} & Extender \texttt{homologarProgresoA52Campos} para leer también \texttt{academic.nodeProgress} de \texttt{appStore.ts} usando el campo \texttt{campoId} de \texttt{STEM\_SUBJECTS\_15}. \\
+P2 & \texttt{src/data/stemCatalog110.ts} & Documentar explícitamente las 15 materias como \textit{Ruta Introductoria Rápida} vinculada al Hub de 52 Campos y añadir indicadores de avance hacia los 37 campos restantes. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

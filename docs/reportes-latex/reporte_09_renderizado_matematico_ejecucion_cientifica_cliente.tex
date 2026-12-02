@@ -1,0 +1,206 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{coral}{HTML}{FF3366}
+\definecolor{mint}{HTML}{00C853}
+\definecolor{electric}{HTML}{1E6BFF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=electric,
+  pdftitle={Reporte 09: Renderizado Matematico y Ejecucion Cientifica en Cliente}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{babypowder},
+  frame=single,
+  rulecolor=\color{gibraltar},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\title{\textbf{\color{gibraltar}Reporte Tecnico 09: Renderizado Matematico (\texttt{MathTex}) y Ejecucion Cientifica en Cliente (Pyodide vs. Fallback)}}
+\author{Especialista en Ingenieria, Motores Interactivos, Seguridad y Calidad \\ Proyecto \texttt{taller-nextjs-ia} (\texttt{PUMA-META STEM})}
+\date{Auditoria de Codigo Fuente -- Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=babypowder,colframe=gibraltar,title=\textbf{Resumen Ejecutivo}]
+Una plataforma STEM moderna requiere tipografia matematica rigurosa y ejecucion de codigo cientifico sin depender de un servidor de computo dedicado. En \texttt{taller-nextjs-ia}, ambos requisitos se resuelven mediante una \textbf{arquitectura hibrida de degradacion elegante}: el componente \texttt{<MathTex />} (\texttt{src/components/math/MathTex.tsx}, 731 lineas) combina un analizador LaTeX-a-HTML determinista para SSR y modo offline con hidratacion progresiva via KaTeX~0.16.11 desde CDN; por su parte, \texttt{APBExerciseModule.tsx} (427 lineas) intenta inicializar Pyodide~v0.26.4 (CPython sobre WebAssembly) bajo un limite estricto de $4500\,\text{ms}$ y conmuta automaticamente a una salida determinista precalculada si el runtime WASM excede el presupuesto de latencia o falla la red.
+\end{tcolorbox}
+
+\section{Arquitectura de Renderizado Matematico en \texttt{MathTex.tsx}}
+
+\subsection{Tokenizacion y Parser Offline Determinista (\texttt{parseLatexToHtml})}
+El modulo \texttt{src/components/math/MathTex.tsx} exporta dos componentes principales: \texttt{MathFormula} (para una expresion aislada) y \texttt{MathText} (para prosa mixta con delimitadores \texttt{\$...\$} en linea y \texttt{\$\$...\$\$} en bloque).
+
+Para evitar errores de hidratacion en Next.js App Router (donde el HTML generado en compilacion SSG/SSR debe coincidir con el primer render del cliente antes de que cargue cualquier script externo), \texttt{MathFormula} inicializa \texttt{katexReady = false} y calcula de forma sincrona \texttt{offlineHtml = parseLatexToHtml(tex)}. Este parser propio:
+\begin{itemize}
+  \item Sanitiza la entrada mediante \texttt{escapeHtml(raw)} (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{"}) antes de construir etiquetas HTML semanticas, mitigando riesgos de inyeccion XSS en \texttt{dangerouslySetInnerHTML}.
+  \item Mapea mas de un centenar de comandos LaTeX en el diccionario \texttt{SYMBOLS} (letras griegas, operadores diferenciales $\partial$, $\nabla$, integrales $\int$, $\oint$, cuantificadores y relaciones) a entidades Unicode.
+  \item Procesa superindices (\texttt{<sup>}), subindices (\texttt{<sub>}) y fracciones, permitiendo que el contenido matematico sea legible incluso sin acceso a internet o con bloqueadores de CDN.
+\end{itemize}
+
+\subsection{Carga Progresiva de KaTeX 0.16.11 desde CDN}
+En el cliente, \texttt{useEffect} invoca \texttt{ensureKatexLoaded()}, una promesa singleton (\texttt{katexLoadPromise}) que inyecta exactamente una vez la hoja de estilos y el script de \texttt{cdn.jsdelivr.net/npm/katex@0.16.11/dist/} marcados con \texttt{data-katex-css="true"} y \texttt{data-katex-js="true"}.
+
+\begin{lstlisting}[language=Java,caption={Degradacion elegante SSR/Offline hacia KaTeX en \texttt{MathTex.tsx}.}]
+const offlineHtml = useMemo(() => parseLatexToHtml(tex), [tex]);
+
+const renderedHtml = useMemo(() => {
+  if (katexReady && typeof window !== "undefined" && window.katex) {
+    try {
+      return window.katex.renderToString(tex, {
+        displayMode: display,
+        throwOnError: false,
+        strict: false,
+      });
+    } catch {
+      return offlineHtml;
+    }
+  }
+  return offlineHtml;
+}, [katexReady, tex, display, offlineHtml]);
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparativa entre las dos fases de renderizado de \texttt{MathTex.tsx}.}
+\label{tab:mathtex-fases}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Fase} & \textbf{Motor} & \textbf{Latencia} & \textbf{Comportamiento y Garantias} \\
+\midrule
+1. SSR / Inicial & \texttt{parseLatexToHtml} & $0\,\text{ms}$ (sincrono) & Cero dependencias externas, sin \textit{hydration mismatch}, HTML sanitizado con \texttt{role="math"} y \texttt{aria-label=\{tex\}}. \\
+2. Hidratacion CDN & KaTeX 0.16.11 & $\sim 80$--$350\,\text{ms}$ & Tipografia de calidad editorial; \texttt{throwOnError: false} evita caidas ante macros no soportadas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Brecha detectada:} Aunque \texttt{MathTex.tsx} protege la interfaz con \texttt{offlineHtml}, depender de \texttt{cdn.jsdelivr.net} sin atributo \texttt{integrity} (Subresource Integrity, SRI) ni empaquetado local de fuentes KaTeX implica que, en redes universitarias restringidas o sin conexion, el usuario permanecera indefinidamente en el modo aproximado del parser propio.
+
+\section{Ejecucion Cientifica en Cliente: Pyodide WASM vs. Fallback Determinista}
+
+\subsection{Mecanismo de Carrera Temporal (\texttt{Promise.race}) en \texttt{APBExerciseModule.tsx}}
+Cada uno de los 52 campos disciplinares ofrece ejercicios de Aprendizaje Basado en Problemas (APB) en cuatro niveles (\texttt{basico}, \texttt{intermedio}, \texttt{avanzado}, \texttt{frontera}). En la fase de consolidacion, el estudiante puede ejecutar codigo Python real directamente en el navegador mediante \texttt{handleRunPython()}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.0cm and 1.3cm,
+  proc/.style={draw=gibraltar, thick, rounded corners=4pt, fill=babypowder, minimum width=3.2cm, minimum height=0.95cm, align=center, font=\small},
+  dec/.style={draw=goldcoast, thick, diamond, aspect=2.1, fill=goldcoast!15, align=center, font=\footnotesize},
+  ok/.style={draw=mint, thick, rounded corners=4pt, fill=mint!12, minimum width=3.0cm, minimum height=0.85cm, align=center, font=\small},
+  fb/.style={draw=electric, thick, rounded corners=4pt, fill=electric!10, minimum width=3.0cm, minimum height=0.85cm, align=center, font=\small}
+]
+  \node[proc] (click) {Clic en Ejecutar Python\\(\texttt{pythonMode="running"})};
+  \node[dec, below=of click] (race) {\texttt{Promise.race}\\Pyodide vs. $4500\,\text{ms}$};
+  \node[ok, below left=1.0cm and 0.6cm of race] (py) {\texttt{py.runPythonAsync}\\(\texttt{io.StringIO} stdout)\\\texttt{mode="pyodide"}};
+  \node[fb, below right=1.0cm and 0.6cm of race] (det) {\texttt{salidaEsperada}\\precalculada\\\texttt{mode="determinista"}};
+
+  \draw[-{Stealth}, thick, gibraltar] (click) -- (race);
+  \draw[-{Stealth}, thick, mint] (race) -| node[above, pos=0.25, font=\scriptsize]{Responde $< 4.5\,\text{s}$} (py);
+  \draw[-{Stealth}, thick, electric] (race) -| node[above, pos=0.25, font=\scriptsize]{Timeout / Error} (det);
+  \draw[dashed, coral, thick] (py.east) -- node[above, font=\scriptsize]{catch} (det.west);
+\end{tikzpicture}
+\caption{Flujo de ejecucion cientifica en \texttt{APBExerciseModule.tsx} con salvaguarda de latencia.}
+\label{fig:pyodide-race}
+\end{figure}
+
+El wrapper de ejecucion redirige \texttt{sys.stdout} a un buffer \texttt{io.StringIO()} dentro de un bloque \texttt{try...finally}, preservando el estado del interprete entre ejecuciones:
+
+\begin{lstlisting}[language=Python,caption={Captura de salida estandar e intercepcion de timeout en \texttt{APBExerciseModule.tsx}.}]
+const timeoutPromise = new Promise<null>((resolve) =>
+  setTimeout(() => resolve(null), 4500)
+);
+const py = await Promise.race([getPyodideInstance(), timeoutPromise]);
+if (!py) {
+  setPythonOutput(fallbackText);
+  setPythonMode("determinista");
+  return;
+}
+\end{lstlisting}
+
+\subsection{Evaluacion de Latencia, Peso y Experiencia de Usuario}
+\begin{enumerate}
+  \item \textbf{Costo de arranque en frio (\textit{Cold Start}):} Pyodide~v0.26.4 (\texttt{pyodide.js} + runtime \texttt{pyodide.asm.wasm} + libreria estandar) supera facilmente los $10$--$15\,\text{MB}$ de transferencia inicial. En conexiones moviles o aulas con ancho de banda compartido, la descarga y compilacion WASM excede con frecuencia la ventana de $4500\,\text{ms}$.
+  \item \textbf{Efecto secundario del singleton:} Aunque \texttt{Promise.race} devuelve el control a la UI a los $4.5\,\text{s}$ mostrando \texttt{salidaEsperada}, la promesa \texttt{pyodideSingleton} continua descargando en segundo plano. En una segunda pulsacion dentro de la misma sesion, si la descarga ya concluyo, el modo cambia a \texttt{"pyodide"}.
+  \item \textbf{Alcance de codigo:} Actualmente el estudiante ejecuta el codigo predefinido \texttt{exercise.faseConsolidacion.codigoPython} sin editor libre, lo que garantiza que la salida determinista sea semanticamente equivalente a la ejecucion real en WASM.
+\end{enumerate}
+
+\section{Conclusiones y Mejoras Propuestas}
+\begin{table}[htbp]
+\centering
+\caption{Evaluacion comparativa: Pyodide WASM vs. Fallback Determinista en \texttt{APBExerciseModule.tsx}.}
+\label{tab:pyodide-vs-det}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Dimension} & \textbf{Modo \texttt{pyodide}} & \textbf{Modo \texttt{determinista}} & \textbf{Implicacion de Ingenieria} \\
+\midrule
+Peso de red & $\sim 10$--$15\,\text{MB}$ (CDN) & $0\,\text{KB}$ adicionales & Alto impacto en aulas con ancho de banda limitado. \\
+Latencia inicial & $> 4500\,\text{ms}$ (frio) & $< 5\,\text{ms}$ & \texttt{Promise.race} garantiza respuesta acotada de UI. \\
+Fidelidad & CPython 3.12 real (WASM) & \texttt{salidaEsperada} fija & Equivalente para codigo fijo; insuficiente si se habilita edicion libre. \\
+Dependencia & \texttt{cdn.jsdelivr.net} & 100\% offline & Resiliencia total ante cortes de internet. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Java,caption={Tokenizacion segura de expresiones \texttt{\$...\$} y \texttt{\$\$...\$\$} en \texttt{MathTex.tsx} (lineas 670--696).}]
+while (i < input.length) {
+  if (input[i] === "\\" && input[i + 1] === "$") {
+    buffer += "$";
+    i += 2;
+    continue;
+  }
+  if (input[i] === "$" && input[i + 1] === "$") {
+    const end = input.indexOf("$$", i + 2);
+    if (end !== -1) {
+      flushText();
+      tokens.push({ type: "display", value: input.slice(i + 2, end).trim() });
+      i = end + 2;
+      continue;
+    }
+  }
+  if (input[i] === "$") {
+    const end = input.indexOf("$", i + 1);
+    if (end !== -1) {
+      flushText();
+      tokens.push({ type: "inline", value: input.slice(i + 1, end).trim() });
+      i = end + 1;
+      continue;
+    }
+  }
+  buffer += input[i];
+  i += 1;
+}
+\end{lstlisting}
+
+La dupla \texttt{MathTex.tsx} + \texttt{APBExerciseModule.tsx} demuestra madurez arquitectonica al asumir que la red es falible y los runtimes WASM son pesados. Para elevar el nivel de produccion se recomienda:
+\begin{itemize}
+  \item Incorporar \texttt{katex} como dependencia local en \texttt{package.json} (eliminando la dependencia de CDN externo y asegurando fuentes WOFF2 offline) manteniendo \texttt{parseLatexToHtml} para SSR puro.
+  \item Anadir un indicador visual explicito del estado de descarga de Pyodide y un Web Worker dedicado para \texttt{runPythonAsync} si en futuras versiones se habilita edicion libre de codigo Python por parte del alumno.
+\end{itemize}
+
+\end{document}

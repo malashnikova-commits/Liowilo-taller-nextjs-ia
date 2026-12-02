@@ -1,0 +1,186 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{papercream}{HTML}{FBF6EA}
+\definecolor{kidcoral}{HTML}{FF3366}
+\definecolor{kidelectric}{HTML}{1E6BFF}
+\definecolor{kidsun}{HTML}{FFD500}
+\definecolor{codebg}{HTML}{F6F8FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=kidelectric,
+  pdftitle={Reporte 05: Iconografia Pura, Tooltips y Carga Cognitiva}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!35},
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b
+}
+
+\newtcolorbox{uxbox}[1]{
+  colback=papercream,
+  colframe=gibraltar,
+  fonttitle=\bfseries,
+  title=#1,
+  arc=3pt
+}
+
+\title{\textbf{Reporte 05: Iconografía Pura, Tooltips CSS y Carga Cognitiva}\\
+\large Evaluación Heurística (Nielsen), Recorte por \texttt{overflow} y Brecha Táctil/Móvil}
+\author{Especialista en Diseño, CSS y UX}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se evalúa la estrategia de iconografía pura (\texttt{PureIcons.tsx}, 38 iconos) y tooltips basados en pseudoelementos CSS (\texttt{[data-tooltip]::after} en \texttt{globals.css}) frente a las heurísticas de usabilidad de Jakob Nielsen. Se documentan tres fallos estructurales: (1) recorte de tooltips dentro de contenedores \texttt{overflow-hidden} y \texttt{overflow-x-auto}, (2) ausencia de soporte real en pantallas táctiles sin estado \textit{hover}, y (3) desaparición de los 10 accesos laterales bajo los puntos de quiebre \texttt{lg} y \texttt{xl} sin barra inferior móvil.
+\end{abstract}
+
+\section{Inventario de Iconografía Pura y Carga Cognitiva}
+El módulo \texttt{src/components/meta/PureIcons.tsx} (líneas 5--84) define 38 iconos vectoriales (\texttt{PureIconName}) y sus metadatos en \texttt{ICONS\_META}. En la barra superior de \texttt{MetaShell.tsx} (líneas 213--274), las 4 pestañas principales (\textit{Inicio / Lobby}, \textit{Muro Global}, \textit{Muro Personal}, \textit{Aulas / Comunidad}) se muestran exclusivamente como iconos sin texto visible, delegando la comprensión al atributo \texttt{data-tooltip}.
+
+\begin{uxbox}{Evaluación frente a Heurísticas de Nielsen}
+La dependencia exclusiva de iconos abstractos (\texttt{dag}, \texttt{mentors}, \texttt{target}, \texttt{claw}) vulnera la heurística de \textbf{Reconocimiento antes que recuerdo} (\textit{Recognition rather than recall}): obliga al estudiante a memorizar el significado de cada glifo o a ejecutar una acción exploratoria de \textit{hover} para descubrir su función.
+\end{uxbox}
+
+\section{Recorte de \texttt{[data-tooltip]::after} en Contenedores \texttt{overflow}}
+En \texttt{src/app/globals.css} (líneas 170--206), los tooltips se implementan mediante un pseudoelemento posicionado absolutamente respecto al botón disparador:
+
+\begin{lstlisting}[caption={Implementacion de tooltips CSS en src/app/globals.css (lineas 170-201).}]
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.75) translateY(4px);
+  z-index: 90;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1) translateY(0);
+}
+\end{lstlisting}
+
+Debido a que \texttt{::after} permanece dentro del árbol de recorte del ancestro más cercano con \texttt{overflow: hidden} u \texttt{overflow-x: auto}, el atributo \texttt{z-index: 90} no evita el truncamiento visual:
+\begin{itemize}
+  \item En \texttt{GlobalWallView.tsx} (línea 267), la tarjeta de materia aplica \texttt{className="doodle-card relative overflow-hidden p-4 sm:p-5"}, mientras que los nodos internos (línea 353) usan \texttt{data-tooltip}. Los nodos superiores o laterales ven su etiqueta recortada por el borde de la tarjeta.
+  \item En \texttt{StemNodeModal.tsx} (línea 239), el contenedor modal usa \texttt{overflow-hidden}, recortando tooltips próximos al límite superior.
+  \item En \texttt{VistaBloqueMateria.tsx} (línea 192) y \texttt{CampoDetalleClient.tsx} (línea 651), el uso de \texttt{overflow-x-auto} crea igualmente un contexto de recorte en ambos ejes.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \draw[draw=gibraltar, very thick, fill=papercream, rounded corners=6pt] (0,0) rectangle (9.5,3.2);
+  \node[anchor=north west, font=\footnotesize\bfseries, gibraltar] at (0.2,3.05) {Contenedor padre (\texttt{overflow-hidden})};
+  \draw[draw=gibraltar, thick, fill=babypowder, rounded corners=4pt] (3.6,2.1) rectangle (5.9,2.8);
+  \node[font=\footnotesize\bfseries, gibraltar] at (4.75,2.45) {Nodo / Botón};
+  \draw[draw=kidsun, very thick, fill=gibraltar, rounded corners=3pt] (3.0,2.95) rectangle (6.5,3.55);
+  \node[font=\scriptsize\bfseries, babypowder] at (4.75,3.25) {\texttt{::after} recortado};
+  \draw[draw=kidcoral, dashed, very thick] (-0.2,3.2) -- (9.7,3.2);
+  \node[anchor=west, font=\scriptsize\bfseries, kidcoral] at (6.7,3.45) {Límite de recorte};
+\end{tikzpicture}
+\caption{Truncamiento geométrico de \texttt{[data-tooltip]::after} por el \textit{clipping rect} del ancestro.}
+\label{fig:tooltip_clip}
+\end{figure}
+
+\section{Brecha Táctil y Ausencia de Barra Inferior Móvil}
+En dispositivos táctiles (\textit{smartphones} y tabletas), no existe puntero persistente para disparar \texttt{:hover}. Como \texttt{globals.css} no restringe el tooltip con \texttt{@media (hover: hover)} ni provee etiquetas visibles bajo \texttt{sm}, el usuario móvil queda privado de la descripción textual de los botones iconográficos.
+
+Adicionalmente, \texttt{src/components/meta/MetaShell.tsx} oculta sus dos columnas laterales en pantallas menores a escritorio:
+\begin{itemize}
+  \item Columna izquierda (\texttt{aside}, línea 385): \texttt{hidden w-[260px] shrink-0 space-y-4 lg:block}. Contiene la tarjeta de identidad y los 10 accesos directos (\texttt{leftShortcuts}: \textit{Lobby}, \textit{Mapa 15 Materias}, \textit{52 Campos DAG}, \textit{Mentores STEM}, \textit{Tienda}, \textit{Logros}, \textit{Misiones}, \textit{Galería 110}, \textit{Mis Proyectos}, \textit{Mis Aulas}).
+  \item Columna derecha (\texttt{aside}, línea 467): \texttt{hidden w-[300px] shrink-0 space-y-4 xl:block}. Contiene \textit{Mentor Equipado} y \textit{Misiones Rápidas}.
+\end{itemize}
+
+\begin{lstlisting}[caption={Ocultamiento responsivo de barras laterales en MetaShell.tsx (lineas 385 y 467).}]
+{/* Columna Izquierda 260px */}
+<aside className="sticky top-[78px] hidden w-[260px] shrink-0 space-y-4 lg:block">
+  ...
+</aside>
+
+{/* Columna Derecha 300px (oculta al expandir 52 Campos DAG) */}
+{!isCampos52Expanded && (
+  <aside className="sticky top-[78px] hidden w-[300px] shrink-0 space-y-4 xl:block">
+    ...
+  </aside>
+)}
+\end{lstlisting}
+
+En la barra superior fija (\texttt{MetaShell.tsx}, líneas 277--312), los indicadores del HUD económico también se ocultan progresivamente mediante \texttt{hidden ... sm:flex}, \texttt{md:flex} y \texttt{lg:flex} (Racha bajo \texttt{md}, Puma Pesos y Garritas bajo \texttt{lg}), sin ofrecer un resumen compacto en móvil.
+
+No existe una barra inferior móvil (\texttt{fixed bottom-0 lg:hidden}) que recupere estos accesos, ni un cajón desplegable (\textit{drawer}), lo que incrementa la carga cognitiva y obliga a navegar indirectamente desde las pestañas superiores. La Tabla~\ref{tab:nielsen} resume los hallazgos por heurística.
+
+\begin{table}[htbp]
+\centering
+\caption{Matriz de hallazgos UX frente a las heurísticas de usabilidad de Nielsen.}
+\label{tab:nielsen}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Heurística de Nielsen} & \textbf{Severidad} & \textbf{Evidencia en Código} \\
+\midrule
+Reconocimiento antes que recuerdo & Alta & 4 pestañas centrales en \texttt{MetaShell.tsx} sin etiqueta visible; tooltips ocultos en táctil. \\
+Consistencia y estándares & Media & \texttt{overflow-hidden} en \texttt{GlobalWallView.tsx} (L267) recorta \texttt{[data-tooltip]::after}. \\
+Flexibilidad y eficiencia de uso & Alta & Los 10 \texttt{leftShortcuts} desaparecen bajo \texttt{lg} (\texttt{1024px}) sin barra inferior móvil. \\
+Estética y diseño minimalista & Baja & Los 38 glifos de \texttt{PureIcons.tsx} son limpios, pero insuficientes sin micro-etiquetas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Plan de Remediación}
+\begin{enumerate}
+  \item \textbf{Tooltips en capa Portal / Popover:} Reemplazar \texttt{[data-tooltip]::after} por un componente \texttt{PortalTooltip} (o CSS Anchor Positioning con \texttt{popover="hint"}) montado fuera de contenedores \texttt{overflow-hidden}, restringido a \texttt{@media (hover: hover)}.
+  \item \textbf{Etiquetas adaptativas en táctil:} Mostrar \texttt{label} corto debajo o junto al icono en botones de navegación principal en \texttt{< md} o mediante \texttt{@media (hover: none)}.
+  \item \textbf{Barra inferior móvil (\texttt{lg:hidden}):} Incorporar en \texttt{MetaShell.tsx} un \texttt{<nav className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden">} con los 4 destinos primarios y un botón ``Más'' que abra un cajón con los 10 \texttt{leftShortcuts} y las \textit{Misiones Rápidas}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Criterios de verificación UX en escritorio y dispositivos táctiles.}
+\label{tab:verif_ux}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Área} & \textbf{Viewport} & \textbf{Criterio de Aceptación} \\
+\midrule
+Tooltips & Escritorio (\texttt{hover: hover}) & 0 recortes en nodos de \texttt{GlobalWallView} y \texttt{StemNodeModal}. \\
+Navegación táctil & Móvil (\texttt{360px--768px}) & Etiquetas visibles y área táctil mínima de $44 \times 44\text{ px}$. \\
+Accesos laterales & Bajo \texttt{lg} (\texttt{< 1024px}) & Barra inferior fija + cajón con los 10 \texttt{leftShortcuts}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

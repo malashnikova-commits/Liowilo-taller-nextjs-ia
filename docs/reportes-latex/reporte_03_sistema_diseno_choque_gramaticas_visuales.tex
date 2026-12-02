@@ -1,0 +1,182 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{papercream}{HTML}{FBF6EA}
+\definecolor{kidcoral}{HTML}{FF3366}
+\definecolor{kidelectric}{HTML}{1E6BFF}
+\definecolor{kidsun}{HTML}{FFD500}
+\definecolor{codebg}{HTML}{F6F8FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=kidelectric,
+  pdftitle={Reporte 03: Sistema de Diseno y Choque de Gramaticas Visuales}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!35},
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b
+}
+
+\newtcolorbox{hallazgobox}[1]{
+  colback=papercream,
+  colframe=gibraltar,
+  fonttitle=\bfseries,
+  title=#1,
+  arc=3pt
+}
+
+\title{\textbf{Reporte 03: Sistema de Diseño y Choque de Gramáticas Visuales No Homologadas}\\
+\large Auditoría de UI/UX sobre \texttt{taller-nextjs-ia} (PUMA-META STEM)}
+\author{Especialista en Diseño, CSS y UX}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este informe documenta la coexistencia de dos gramáticas visuales no homologadas dentro de \texttt{taller-nextjs-ia}: una estética académica crema/pastel (\texttt{SketchCard} y \texttt{paletaCampos.ts}) y una estética \textit{Kidcore} de stickers asimétricos (\texttt{.doodle-card}, paleta saturada y tipografía \texttt{Patrick Hand}). Adicionalmente, se analiza la duplicación estructural de la barra superior entre \texttt{MetaShell} y \texttt{BarraSuperior} mediada por \texttt{ConditionalBarraSuperior}, proponiendo un plan de convergencia de tokens y componentes.
+\end{abstract}
+
+\section{Contexto y Alcance de la Inspección}
+Durante la auditoría de \texttt{src/app/globals.css}, \texttt{src/app/layout.tsx}, \texttt{src/lib/fields/paletaCampos.ts}, \texttt{src/components/sketch/SketchCard.tsx}, \texttt{src/components/meta/MetaShell.tsx} y \texttt{src/components/auth/BarraSuperior.tsx}, se identificó que la aplicación evoluciona sobre dos capas históricas superpuestas sin una capa única de \textit{design tokens} semánticos.
+
+\begin{hallazgobox}{Hallazgo Principal}
+El sistema mezcla superficies académicas de baja saturación (\texttt{\#FBF6EA}, \texttt{\#FEF3C7}, radios uniformes \texttt{rounded-2xl}/\texttt{rounded-3xl}) con tarjetas orgánicas asimétricas (\texttt{border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px}) y acentos primarios de alta energía (\texttt{\#FF3366}, \texttt{\#1E6BFF}, \texttt{\#FFD500}).
+\end{hallazgobox}
+
+\section{Comparativa de las Dos Gramáticas Visuales}
+La Tabla~\ref{tab:gramaticas} sintetiza las divergencias de color, geometría, tipografía y sombreado observadas directamente en el código fuente.
+
+\begin{table}[htbp]
+\centering
+\caption{Divergencia entre la gramática Académica Crema/Pastel y la gramática Kidcore Asimétrica.}
+\label{tab:gramaticas}
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Dimensión} & \textbf{Gramática 1: Académica Crema/Pastel} & \textbf{Gramática 2: Kidcore Stickers} \\
+\midrule
+Origen en código & \texttt{SketchCard.tsx}, \texttt{paletaCampos.ts}, \texttt{BarraSuperior.tsx} & \texttt{globals.css} (\texttt{.doodle-card}, \texttt{.doodle-btn}), \texttt{MetaShell.tsx} \\
+Fondo base & \texttt{\#FEFEFA} (Baby Powder) y \texttt{\#FBF6EA} (Paper Cream) & \texttt{var(--card-bg)} (\texttt{\#FFFFFF}) sobre \texttt{.grainy-mesh} \\
+Paleta de acento & Dorado \texttt{\#D69A3F} y 8 familias pastel (\texttt{\#FEF3C7}, \texttt{\#DCF5E5}, \texttt{\#DAEEFC}, \texttt{\#FDE5D4}, \texttt{\#E8E0FC}, \texttt{\#F7ECCD}, \texttt{\#F9DCE5}, \texttt{\#D0EEFC}) & Coral \texttt{\#FF3366}, Electric \texttt{\#1E6BFF}, Sun \texttt{\#FFD500}, Mint \texttt{\#00C853}, Grape \texttt{\#9C27B0} \\
+Geometría de bordes & Simétrica: \texttt{rounded-3xl} (\texttt{variant="principal"}) y \texttt{rounded-2xl} (\texttt{variant="subtarjeta"}) & Asimétrica orgánica: \texttt{255px 15px 225px 15px / 15px 225px 15px 255px} \\
+Tipografía & \texttt{font-sans} (\texttt{Plus Jakarta Sans}) y \texttt{font-mono} & \texttt{.font-doodle} (\texttt{Patrick Hand}, \texttt{cursive}) \\
+Sombra dura & \texttt{shadow-[6px\_6px\_0px\_\#123850]} y \texttt{4px\_4px\_0px\_\#123850} & \texttt{var(--shadow-ink)}: \texttt{4px 4px 0px \#123850} y \texttt{3px 3px 0px var(--ink)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Evidencia en Código Real}
+En \texttt{src/app/globals.css} (líneas 16--25 y 136--150), coexisten las variables de papel/tinta con los tokens Kidcore y los radios asimétricos:
+
+\begin{lstlisting}[caption={Tokens duales y radios asimetricos en src/app/globals.css (lineas 16-25 y 136-149).}]
+:root {
+  --bg-paper: #FEFEFA;
+  --ink: #123850;
+  --gold: #D69A3F;
+  --coral: #FF3366;
+  --electric: #1E6BFF;
+  --sun: #FFD500;
+  --mint: #00C853;
+  --grape: #9C27B0;
+  --card-bg: #FFFFFF;
+  --shadow-ink: 4px 4px 0px #123850;
+}
+
+.doodle-card {
+  background: var(--card-bg);
+  border: 2.5px solid var(--ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: var(--shadow-ink);
+}
+\end{lstlisting}
+
+En contraste, \texttt{src/components/sketch/SketchCard.tsx} (líneas 27--30) fija clases utilitarias simétricas y colores hexadecimales literales desacoplados de \texttt{var(--card-bg)} y \texttt{var(--ink)}:
+
+\begin{lstlisting}[caption={Geometria simetrica y colores fijos en src/components/sketch/SketchCard.tsx (lineas 27-30).}]
+const marco =
+  variant === "principal"
+    ? "rounded-3xl border-[3px] border-[#123850] bg-[#FEFEFA] text-[#123850] shadow-[6px_6px_0px_#123850]"
+    : "rounded-2xl border-[2.5px] border-[#123850] bg-[#FEFEFA] text-[#123850] shadow-[4px_4px_0px_#123850]";
+\end{lstlisting}
+
+\section{Dualidad de Barras Superiores: \texttt{MetaShell} vs \texttt{BarraSuperior}}
+El archivo \texttt{src/app/layout.tsx} monta globalmente \texttt{ConditionalBarraSuperior}. Esta última (en \texttt{src/components/meta/ConditionalBarraSuperior.tsx}, líneas 6--11) únicamente oculta \texttt{BarraSuperior} cuando \texttt{pathname === "/"}. En consecuencia:
+\begin{itemize}
+  \item En la ruta raíz \texttt{/}, el usuario interactúa con el \texttt{<header>} de \texttt{MetaShell.tsx} (\texttt{h-[62px]}, borde sólido \texttt{border-b-[3px] border-[\#123850]}, fondo \texttt{bg-[\#FEFEFA]/95}, iconos SVG puros \texttt{PureIcon} y botones \texttt{doodle-btn}).
+  \item En cualquier subruta (\texttt{/campo/[slug]}, \texttt{/alumnos/*}, \texttt{/universidad}), aparece \texttt{BarraSuperior.tsx} (borde punteado \texttt{border-b-2 border-dashed border-[\#123850]/25}, fondo \texttt{bg-[\#FBF6EA]/95}, enlaces textuales en \texttt{font-mono} y sprites PNG de \texttt{ASSETS\_GAMIFICATION}).
+\end{itemize}
+
+\begin{lstlisting}[caption={Bifurcacion de encabezado en ConditionalBarraSuperior.tsx y BarraSuperior.tsx.}]
+// src/components/meta/ConditionalBarraSuperior.tsx (lineas 6-12)
+export function ConditionalBarraSuperior() {
+  const pathname = usePathname();
+  if (pathname === "/") {
+    return null;
+  }
+  return <BarraSuperior />;
+}
+
+// src/components/auth/BarraSuperior.tsx (lineas 35-36)
+<header className="sticky top-0 z-20 border-b-2 border-dashed border-[#123850]/25 bg-[#FBF6EA]/95 backdrop-blur-sm">
+  <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.1cm and 1.6cm,
+  box/.style={draw=gibraltar, very thick, rounded corners=4pt, fill=papercream, align=center, minimum width=3.6cm, minimum height=1.0cm, font=\small},
+  kid/.style={draw=gibraltar, very thick, rounded corners=8pt, fill=kidsun!25, align=center, minimum width=3.8cm, minimum height=1.0cm, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, gibraltar}
+]
+  \node[box] (layout) {\texttt{RootLayout}\\(\texttt{layout.tsx})};
+  \node[box, below left=1.1cm and 0.8cm of layout] (cond) {\texttt{ConditionalBarraSuperior}\\(\texttt{pathname !== "/"})};
+  \node[kid, below right=1.1cm and 0.8cm of layout] (meta) {\texttt{MetaShell <header>}\\(\texttt{pathname === "/"})};
+  \node[box, below=1.0cm of cond] (barra) {\texttt{BarraSuperior.tsx}\\Crema + borde dashed + PNGs};
+  \node[kid, below=1.0cm of meta] (pure) {\texttt{PureIcon} + \texttt{doodle-btn}\\Kidcore + \texttt{\#1E6BFF} + \texttt{\#FFD500}};
+
+  \draw[arr] (layout) -- (cond);
+  \draw[arr] (layout) -- (meta);
+  \draw[arr] (cond) -- (barra);
+  \draw[arr] (meta) -- (pure);
+\end{tikzpicture}
+\caption{Bifurcación arquitectónica de la navegación superior según la ruta activa.}
+\label{fig:dual_header}
+\end{figure}
+
+Esta ruptura rompe la continuidad espacial y cromática: un estudiante que navega desde el Lobby (\texttt{/}) hacia un laboratorio (\texttt{/campo/M02}) experimenta un cambio abrupto de tipografía (\texttt{Patrick Hand} a \texttt{font-mono}), de iconografía (SVG minimalista a PNG 2.5D) y de contrato visual de bordes.
+
+\section{Plan de Remediación en 4 Fases}
+\begin{enumerate}
+  \item \textbf{Contrato único de tokens semánticos:} Consolidar \texttt{--surface-card}, \texttt{--surface-canvas}, \texttt{--border-ink}, \texttt{--accent-primary} y \texttt{--radius-sketch} en \texttt{globals.css}, asignando los colores de \texttt{paletaCampos.ts} exclusivamente a codificación semántica de campos STEM y reservando \texttt{\#FF3366}/\texttt{\#1E6BFF}/\texttt{\#FFD500} a estados de gamificación.
+  \item \textbf{Unificación de contenedores:} Extender \texttt{SketchCard.tsx} con una variante \texttt{variant="sticker"} que consuma las mismas variables CSS que \texttt{.doodle-card}, eliminando la duplicación de estilos entre \texttt{components/sketch} y \texttt{components/meta}.
+  \item \textbf{Shell de navegación unificado:} Extraer un componente \texttt{UnifiedTopBar} que conserve el HUD económico (\texttt{Nv.}, Puma Pesos, Garritas, Racha) y el selector de ruta tanto en \texttt{/} como en \texttt{/campo/[slug]} y \texttt{/alumnos/*}, manteniendo la barra de regreso contextual.
+  \item \textbf{Guía de estilo automatizada:} Incorporar reglas de \textit{linting} CSS/Tailwind que prohíban hexadecimales fuera de \texttt{globals.css} y \texttt{paletaCampos.ts}.
+\end{enumerate}
+
+\end{document}

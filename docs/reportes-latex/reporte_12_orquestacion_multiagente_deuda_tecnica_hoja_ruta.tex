@@ -1,0 +1,170 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{coral}{HTML}{FF3366}
+\definecolor{mint}{HTML}{00C853}
+\definecolor{electric}{HTML}{1E6BFF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=electric,
+  pdftitle={Reporte 12: Orquestacion Multiagente, Deuda Tecnica y Hoja de Ruta v3.0}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{babypowder},
+  frame=single,
+  rulecolor=\color{gibraltar},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\title{\textbf{\color{gibraltar}Reporte Tecnico 12: Orquestacion Multiagente \texttt{/swarm}, Costuras Semanticas, Deuda Tecnica y Hoja de Ruta v3.0}}
+\author{Especialista en Ingenieria, Motores Interactivos, Seguridad y Calidad \\ Proyecto \texttt{taller-nextjs-ia} (\texttt{PUMA-META STEM})}
+\date{Auditoria de Codigo Fuente -- Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=babypowder,colframe=gibraltar,title=\textbf{Resumen Ejecutivo}]
+La construccion de la plataforma \texttt{PUMA-META STEM} sobre \texttt{taller-nextjs-ia} se ejecuto mediante una arquitectura de enjambre multiagente (\texttt{/swarm}) gobernada por contratos explicitos en \texttt{.agent/rules/00-shared-contract.md} y cuatro trabajadores especializados con \textbf{propiedad disjunta de archivos} ($O_i \cap O_j = \emptyset$). Este modelo elimino conflictos de escritura simultanea y acelero el ensamble paralelo; sin embargo, genero \textbf{costuras semanticas} entre modulos paralelos (tres motores de audio, dos sistemas de particulas, compuerta \texttt{adminPin} solo UX) que exigen una fase de homologacion v3.0 y verificacion en navegador real (\texttt{BROWSER\_HOST\_FACTS}).
+\end{tcolorbox}
+
+\section{Modelo de Propiedad Disjunta ($O_i \cap O_j = \emptyset$) en \texttt{/swarm}}
+Para evitar condiciones de carrera en el sistema de archivos durante la ejecucion paralela, el coordinador asigno conjuntos exclusivos $O_i$ de rutas a cada agente trabajador, formalizados en \texttt{.agent/agents/}:
+
+\begin{table}[htbp]
+\centering
+\caption{Particion disjunta de propiedad de archivos ($O_i \cap O_j = \emptyset$) en el enjambre.}
+\label{tab:swarm-ownership}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Agente (\texttt{.agent/agents/})} & \textbf{Rol} & \textbf{Conjunto Exclusivo $O_i$} \\
+\midrule
+\texttt{01-cleanup-routing.md} & Purga y Estado & Purga Supabase/PowerShell, \texttt{appStore.ts}, \texttt{SettingsModal.tsx}, \texttt{RegistrationView.tsx}, GIFs \texttt{public/assets/gifs-110/} \\
+\texttt{02-meta-ui-art.md} & UI y Arte SVG & \texttt{PureIcons.tsx}, \texttt{SvgAssetBank.tsx}, \texttt{LobbyView.tsx}, \texttt{PersonalWallView.tsx}, \texttt{MetaShell.tsx} \\
+\texttt{03-stem-nodes.md} & Contenido STEM & \texttt{stemCatalog110.ts}, \texttt{StemNodeModal.tsx}, \texttt{GlobalWallView.tsx} \\
+\texttt{04-motion-audio-qa.md} & Audio y Motion & \texttt{soundEngine.ts}, \texttt{ConfettiCanvas.tsx}, \texttt{globals.css} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 0.8cm,
+  coord/.style={draw=gibraltar, thick, rounded corners=4pt, fill=gibraltar!10, minimum width=4.2cm, minimum height=0.9cm, align=center, font=\small},
+  wk/.style={draw=electric, thick, rounded corners=4pt, fill=babypowder, minimum width=2.8cm, minimum height=1.0cm, align=center, font=\footnotesize},
+  seam/.style={draw=coral, dashed, thick}
+]
+  \node[coord] (c) {\texttt{@coordinator} + \texttt{00-shared-contract.md}};
+  \node[wk, below left=1.1cm and 2.5cm of c] (w1) {\texttt{01-cleanup}\\(\texttt{appStore.ts})};
+  \node[wk, below left=1.1cm and -0.4cm of c] (w2) {\texttt{02-meta-ui}\\(\texttt{LobbyView.tsx})};
+  \node[wk, below right=1.1cm and -0.4cm of c] (w3) {\texttt{03-stem}\\(\texttt{StemNodeModal})};
+  \node[wk, below right=1.1cm and 2.5cm of c] (w4) {\texttt{04-motion}\\(\texttt{soundEngine.ts})};
+
+  \draw[-{Stealth}, thick, gibraltar] (c) -- (w1);
+  \draw[-{Stealth}, thick, gibraltar] (c) -- (w2);
+  \draw[-{Stealth}, thick, gibraltar] (c) -- (w3);
+  \draw[-{Stealth}, thick, gibraltar] (c) -- (w4);
+
+  \draw[seam] (w1.south) to[bend right=25] node[below, font=\scriptsize, color=coral]{Costura: \texttt{adminPin} / \texttt{DataURL}} (w2.south);
+  \draw[seam] (w3.south) to[bend right=25] node[below, font=\scriptsize, color=coral]{Costura: Audio y Particulas} (w4.south);
+\end{tikzpicture}
+\caption{Topologia \texttt{/swarm} con propiedad disjunta $O_i \cap O_j = \emptyset$ y costuras semanticas emergentes.}
+\label{fig:swarm-seams}
+\end{figure}
+
+\section{Costuras Semanticas y Verificacion \texttt{BROWSER\_HOST\_FACTS}}
+Aunque la particion disjunta garantiza cero colisiones sintacticas ($O_i \cap O_j = \emptyset$) y compilacion limpia con \texttt{tsc --noEmit}, la integracion paralela produce \textbf{costuras semanticas} en las fronteras entre contratos:
+\begin{enumerate}
+  \item \textbf{Duplicacion entre olas:} Al crear \texttt{soundEngine.ts} y \texttt{ConfettiCanvas.tsx} en \texttt{04-motion-audio-qa}, no se deprecieron \texttt{sonidosGlobal.ts}, \texttt{SoundManager.ts} ni \texttt{RewardFlightParticles.tsx} del nucleo previo, dejando multiples instancias de \texttt{AudioContext} y dos sistemas de confeti.
+  \item \textbf{Contratos de persistencia:} \texttt{LobbyView.tsx} (de \texttt{02-meta-ui}) almacena \texttt{DataURL} sin compresion dentro del estado de \texttt{appStore.ts} (de \texttt{01-cleanup}), exponiendo el limite de $5\,\text{MB}$ de \texttt{localStorage}.
+  \item \textbf{Necesidad de \texttt{BROWSER\_HOST\_FACTS}:} La verificacion estatica (\texttt{tsc}, \texttt{next build}, \texttt{audit\_doodle\_ui.mjs}) no detecta errores en tiempo de ejecucion como politicas de autoplay de \texttt{AudioContext}, hidratacion de KaTeX, latencia real de Pyodide WASM ni comportamiento tactil de \texttt{setPointerCapture}. Por ello, todo cierre de enjambre exige capturar hechos reales en navegador (\texttt{BROWSER\_HOST\_FACTS}: consola sin errores, pruebas interactivas reales y verificacion de viewport movil).
+\end{enumerate}
+
+\section{Deuda Tecnica Consolidada (Reportes 08--11)}
+
+\begin{table}[htbp]
+\centering
+\caption{Registro consolidado de deuda tecnica y priorizacion para la version v3.0.}
+\label{tab:deuda-consolidada}
+\begin{tabularx}{\textwidth}{@{}llXl@{}}
+\toprule
+\textbf{ID} & \textbf{Modulo / Origen} & \textbf{Descripcion de la Deuda} & \textbf{Prioridad} \\
+\midrule
+DT-01 & Audio (Rep. 08) & Tres \texttt{AudioContext} separados (\texttt{sonidosGlobal}, \texttt{SoundManager}, \texttt{soundEngine}). & Alta \\
+DT-02 & Particulas (Rep. 08) & Dualidad Canvas (\texttt{ConfettiCanvas}) vs. DOM (\texttt{RewardFlightParticles}). & Media \\
+DT-03 & Labs Canvas (Rep. 08) & \texttt{FieldInteractiveLab.tsx} monolitico ($2{,}213$ lineas) sin \textit{code splitting}. & Media \\
+DT-04 & Matematicas/Py (Rep. 09) & Dependencia de CDN externo para KaTeX y cold-start $>4.5\,\text{s}$ en Pyodide. & Media \\
+DT-05 & Seguridad (Rep. 10) & \texttt{adminPin: "2026"} en claro y \texttt{DataURL} sin compresion en \texttt{localStorage}. & Alta \\
+DT-06 & Calidad CI (Rep. 11) & Ausencia total de pruebas unitarias (Vitest) y E2E (Playwright) en CI. & Critica \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Protocolo de Verificacion \texttt{BROWSER\_HOST\_FACTS}}
+Para cerrar la brecha entre la compilacion estatica y la experiencia real del estudiante, toda entrega de enjambre multiagente debe adjuntar un bloque de hechos verificados en navegador real (\texttt{BROWSER\_HOST\_FACTS}), resumido en la tabla~\ref{tab:browser-facts}.
+
+\begin{table}[htbp]
+\centering
+\caption{Lista de verificacion \texttt{BROWSER\_HOST\_FACTS} para validacion post-ensamble.}
+\label{tab:browser-facts}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Dimension} & \textbf{Mecanismo Verificado} & \textbf{Criterio de Aceptacion en Host Real} \\
+\midrule
+Consola y Red & DevTools / Playwright & Cero errores \texttt{uncaught}, cero \textit{hydration mismatch}, activos \texttt{gifs-110} con HTTP 200. \\
+Audio y Motion & Web Audio + \texttt{ConfettiCanvas} & Desbloqueo tras primer clic; silencio efectivo con \texttt{data-motion="reduced"}. \\
+Fisica Tactil & \texttt{StemNodeModal.tsx} & Arrastre \texttt{tinder-swipe} fluido sin scroll accidental (\texttt{touchAction: "none"}). \\
+Persistencia & \texttt{localStorage} (\texttt{edu\_meta\_platform\_v2}) & Recarga de pagina preserva XP, nivel y \texttt{crystalClaws} sin superar cuota. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Arquitectura de Contratos Compartidos (\texttt{00-shared-contract.md})}
+La coordinacion en \texttt{/swarm} se sustenta en un contrato inmutable que fija: (1) la paleta oficial (\texttt{\#FEFEFA}, \texttt{\#123850}, \texttt{\#D69A3F}, \texttt{\#FF3366}, \texttt{\#1E6BFF}, \texttt{\#FFD500}, \texttt{\#00C853}, \texttt{\#9C27B0}); (2) la prohibicion de colores Tailwind con nombre y emojis pictograficos; (3) la estructura de tipos de \texttt{appStore.ts} (\texttt{edu\_meta\_platform\_v2}); y (4) las firmas publicas de \texttt{soundEngine.ts} y \texttt{ConfettiCanvas.tsx}. Este contrato actua como interfaz binaria entre trabajadores que nunca editan los mismos archivos:
+
+\begin{lstlisting}[language=Java,caption={Contrato de eventos y firmas publicas entre \texttt{03-stem-nodes} y \texttt{04-motion-audio-qa}.}]
+// Firmas consumidas por StemNodeModal.tsx y LobbyView.tsx:
+soundEngine.configure({ enabled, volume });
+soundEngine.click();
+soundEngine.swipe(ok);
+soundEngine.levelUp();
+launchConfetti(count); // Dispara CustomEvent("puma:confetti")
+\end{lstlisting}
+
+\section{Hoja de Ruta de Homologacion v3.0}
+Para evolucionar \texttt{PUMA-META STEM} hacia una arquitectura v3.0 de grado produccion se define una hoja de ruta en tres fases incrementales:
+\begin{itemize}
+  \item \textbf{Fase 1 (Estabilizacion y Seguridad -- Semana 1):} Unificar los tres motores de audio detras de un unico singleton \texttt{AudioContext}; comprimir imagenes \texttt{DataURL} a WebP ($\le 45\,\text{KB}$) en \texttt{LobbyView.tsx}; y reemplazar la comparacion literal de \texttt{adminPin} por verificacion con \texttt{derivarPBKDF2Hex}.
+  \item \textbf{Fase 2 (Pruebas y Offline-First -- Semana 2):} Incorporar Vitest para cobertura unitaria de \texttt{auth.ts}, \texttt{cryptoFallback.ts}, \texttt{appStore.ts} y \texttt{MathTex.tsx}; anadir Playwright E2E en GitHub Actions; y empaquetar KaTeX localmente en \texttt{node\_modules}.
+  \item \textbf{Fase 3 (Rendimiento y Modularidad -- Semana 3):} Migrar \texttt{RewardFlightParticles.tsx} al bucle Canvas de \texttt{ConfettiCanvas.tsx} y dividir \texttt{FieldInteractiveLab.tsx} con carga diferida (\texttt{next/dynamic}) por disciplina matematica y fisica.
+\end{itemize}
+
+\begin{tcolorbox}[colback=mint!8,colframe=mint,title=\textbf{Leccion de Ingenieria de Software}]
+La orquestacion con \texttt{/swarm} y propiedad disjunta $O_i \cap O_j = \emptyset$ multiplica la velocidad de construccion paralela, pero exige que el arquitecto humano o coordinador audite explicitamente las \textbf{costuras semanticas} entre modulos y exija pruebas automatizadas en CI antes de declarar un sistema listo para produccion.
+\end{tcolorbox}
+
+\end{document}

@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{coral}{HTML}{FF3366}
+\definecolor{mint}{HTML}{00C853}
+\definecolor{electric}{HTML}{1E6BFF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=electric,
+  pdftitle={Reporte 11: Calidad Automatizada, Auditoria, CI y Despliegue}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{babypowder},
+  frame=single,
+  rulecolor=\color{gibraltar},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\title{\textbf{\color{gibraltar}Reporte Tecnico 11: Calidad Automatizada, Auditoria Estatica, CI y Despliegue SSG en Vercel}}
+\author{Especialista en Ingenieria, Motores Interactivos, Seguridad y Calidad \\ Proyecto \texttt{taller-nextjs-ia} (\texttt{PUMA-META STEM})}
+\date{Auditoria de Codigo Fuente -- Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=babypowder,colframe=gibraltar,title=\textbf{Resumen Ejecutivo}]
+La calidad tecnica de \texttt{taller-nextjs-ia} se apoya en una bateria solida de compuertas estaticas y estructurales: \texttt{audit\_doodle\_ui.mjs} (19/19 verificaciones \texttt{PASS} en contraste WCAG, semantica HTML y accesibilidad), \texttt{verificar-52-campos.mjs} (validacion integral de 52 campos, DAG aciclico, 208 modulos APB y balanceo LaTeX), los validadores de entregas estudiantiles (\texttt{validar.mjs} / \texttt{validar-pr.mjs}) y una compilacion limpia de \textbf{62/62 rutas estaticas SSG} en Next.js~16.4.3. Asimismo, el despliegue en Vercel protegio la rama estudiantil \texttt{entrega/malashnikova-commits} mediante un indice temporal \texttt{GIT\_INDEX\_FILE}. Sin embargo, se identifica una \textbf{brecha critica en la piramide de pruebas}: \texttt{package.json} carece por completo de pruebas unitarias (Vitest/Jest) y pruebas E2E en navegador real (Playwright).
+\end{tcolorbox}
+
+\section{Compuertas de Calidad Automatizada Existentes}
+
+\subsection{Auditoria UI y Accesibilidad: \texttt{audit\_doodle\_ui.mjs} (19/19 PASS)}
+El script \texttt{.agents/skills/sketch-doodle-ui-auditor/scripts/audit\_doodle\_ui.mjs} (155 lineas) ejecuta 19 aserciones objetivas sobre \texttt{globals.css}, \texttt{layout.tsx}, \texttt{page.tsx}, \texttt{TarjetaAlumno.tsx} y \texttt{MuroInteractivo.tsx}, devolviendo un reporte JSON estructurado con estado \texttt{PASS}/\texttt{FAIL}.
+
+\begin{table}[htbp]
+\centering
+\caption{Desglose de las 19 verificaciones en \texttt{audit\_doodle\_ui.mjs}.}
+\label{tab:audit-19}
+\begin{tabularx}{\textwidth}{@{}lclX@{}}
+\toprule
+\textbf{Categoria} & \textbf{Checks} & \textbf{Criterio / Umbral} & \textbf{Estado} \\
+\midrule
+WCAG Contrast & 4 & \texttt{\#123850}/\texttt{\#FEFEFA} ($\ge 7.0:1$), \texttt{\#355870}/\texttt{\#FEFEFA} ($\ge 4.5:1$), \texttt{\#123850}/\texttt{\#D69A3F} ($\ge 4.5:1$) & 4/4 PASS \\
+Architecture & 5 & Existencia de archivos base del sistema de diseno & 5/5 PASS \\
+Visual Identity & 4 & \texttt{radial-gradient}, sombras duras \texttt{\#123850}, \texttt{repeating-linear-gradient}, trazos SVG & 4/4 PASS \\
+Accessibility & 3 & \texttt{:focus-visible}, \texttt{prefers-reduced-motion}, \texttt{role="progressbar"} & 3/3 PASS \\
+WCAG / HTML & 2 & Cero \texttt{bg-[\#D69A3F]} + \texttt{text-[\#FEFEFA]}; cero \texttt{<button>} en \texttt{<Link>} & 2/2 PASS \\
+Responsive & 1 & \texttt{grid-cols-1} + \texttt{min-w-0} contra desbordamiento movil & 1/1 PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Integridad Curricular y Sintactica: \texttt{verificar-52-campos.mjs}}
+El script \texttt{scripts/verificar-52-campos.mjs} (284 lineas) audita el catalogo completo de 52 campos (32 de Matematicas y 20 de Fisica) antes de cada compilacion:
+\begin{itemize}
+  \item Verifica 52 slugs unicos, la aciclicidad del grafo de prerrequisitos (DAG) y la presencia de exactamente 4 niveles APB por campo ($52 \times 4 = 208$ modulos).
+  \item Ejecuta \texttt{hasBalancedBraces} y \texttt{hasBalancedDollars} sobre cada enunciado, paso, justificacion y ecuacion LaTeX, evitando fallos de renderizado en \texttt{MathTex.tsx}.
+  \item Escanea todos los archivos en \texttt{src/components/} y \texttt{src/data/} prohibiendo emojis pictograficos (\texttt{[\textbackslash u\{1F300\}-\textbackslash u\{1FAFF\}]}), clases Tailwind de color con nombre (\texttt{bg-gray-200}, \texttt{text-blue-500}, etc.) y combinaciones de bajo contraste sobre Gold Coast.
+\end{itemize}
+
+\begin{lstlisting}[language=Java,caption={Reglas de escaneo estatico en \texttt{scripts/verificar-52-campos.mjs} (lineas 239--242).}]
+const emojiRegex = /[\u{1F300}-\u{1FAFF}]/u;
+const namedColorRegex =
+  /\b(?:bg|text|border|ring|from|to|via|fill|stroke|divide|outline|accent|decoration|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:\d{2,3})\b/;
+const badGoldLineRegex = /bg-\[#D69A3F\].*text-\[#FEFEFA\]|text-\[#FEFEFA\].*bg-\[#D69A3F\]/;
+\end{lstlisting}
+
+\section{Compilacion SSG (62/62 Rutas) y Despliegue Protegido en Vercel}
+La inspeccion de \texttt{.next/prerender-manifest.json} confirma que \texttt{next build} genera \textbf{62 rutas estaticas prerenderizadas} (SSG) y 1 patron dinamico (\texttt{dynamicRoutes: 1}), garantizando tiempos de respuesta inmediatos desde el CDN de Vercel sin carga de servidor Node en tiempo de ejecucion.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.2cm,
+  step/.style={draw=gibraltar, thick, rounded corners=4pt, fill=babypowder, minimum width=3.1cm, minimum height=0.9cm, align=center, font=\footnotesize},
+  prot/.style={draw=mint, thick, rounded corners=4pt, fill=mint!10, minimum width=3.4cm, minimum height=0.9cm, align=center, font=\footnotesize}
+]
+  \node[step] (s1) {1. \texttt{verificar-52-campos.mjs}\\+ \texttt{audit\_doodle\_ui.mjs}};
+  \node[step, right=of s1] (s2) {2. \texttt{tsc --noEmit}\\+ \texttt{next build} (62 SSG)};
+  \node[prot, right=of s2] (s3) {3. \texttt{GIT\_INDEX\_FILE} temp.\\Protege \texttt{entrega/...}};
+  \node[step, right=of s3] (s4) {4. Despliegue limpio\\Vercel Production};
+
+  \draw[-{Stealth}, thick, gibraltar] (s1) -- (s2);
+  \draw[-{Stealth}, thick, gibraltar] (s2) -- (s3);
+  \draw[-{Stealth}, thick, mint] (s3) -- (s4);
+\end{tikzpicture}
+\caption{Pipeline de verificacion determinista y despliegue aislado con \texttt{GIT\_INDEX\_FILE} temporal.}
+\label{fig:ci-deploy}
+\end{figure}
+
+Un acierto notable de higiene Git es el uso de un indice temporal (\texttt{GIT\_INDEX\_FILE}) para construir commits y desplegar la rama \texttt{app/universidad-ingenieria} sin alterar el indice principal ni contaminar la rama de entrega estudiantil \texttt{entrega/malashnikova-commits} ni los validadores de PR (\texttt{scripts/validar.mjs} y \texttt{scripts/validar-pr.mjs}).
+
+\section{Brecha Critica: Ausencia de Pruebas Unitarias y E2E en CI}
+Al inspeccionar \texttt{package.json} (lineas 10--20), los scripts declarados son exclusivamente \texttt{dev}, \texttt{build}, \texttt{start}, \texttt{nuevo-alumno}, \texttt{validar}, \texttt{validar-pr} y ejercicios de Node. \textbf{No existen scripts ni dependencias de Vitest, Jest, Testing Library ni Playwright}. Esto implica que:
+\begin{itemize}
+  \item La logica critica de \texttt{appStore.ts} (migracion de \texttt{localStorage}, formula \texttt{xpForLevel(lvl) = 100 + 10*lvl}, canje \texttt{50 PP = 1 Garrita}) y \texttt{auth.ts} (\texttt{derivarPBKDF2Hex} vs. \texttt{cryptoFallback.ts}) carece de regresion automatizada.
+  \item Las interacciones complejas en navegador (gestos \texttt{tinder-swipe}, modales, ejecucion Pyodide y layout movil) solo se validan manualmente o por inspeccion estatica.
+\end{itemize}
+
+\begin{lstlisting}[language=Java,caption={Calculo objetivo de luminancia WCAG 2.1 en \texttt{audit\_doodle\_ui.mjs} (lineas 12--27).}]
+function hexToLuminance(hex) {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(hexA, hexB) {
+  const l1 = hexToLuminance(hexA);
+  const l2 = hexToLuminance(hexB);
+  const bright = Math.max(l1, l2);
+  const dark = Math.min(l1, l2);
+  return Number(((bright + 0.05) / (dark + 0.05)).toFixed(2));
+}
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Estado actual de la piramide de pruebas y compuertas CI recomendadas.}
+\label{tab:piramide-ci}
+\begin{tabularx}{\textwidth}{@{}llXl@{}}
+\toprule
+\textbf{Nivel de Prueba} & \textbf{Herramienta Actual / Propuesta} & \textbf{Cobertura} & \textbf{Estado} \\
+\midrule
+Analisis Estatico & \texttt{tsc --noEmit}, \texttt{verificar-52-campos.mjs} & Tipos TS, 52 campos, DAG, LaTeX, sin emojis & Activo \\
+Auditoria UI/WCAG & \texttt{audit\_doodle\_ui.mjs} & 19 checks de contraste, ARIA y semantica HTML & Activo \\
+Compilacion SSG & \texttt{next build} & 62 rutas estaticas + 1 dinamica & Activo \\
+Pruebas Unitarias & Vitest (propuesto) & \texttt{auth.ts}, \texttt{cryptoFallback.ts}, \texttt{appStore.ts} & Ausente \\
+Pruebas E2E & Playwright (propuesto) & Registro local, swipe Tinder, labs Canvas & Ausente \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Java,caption={Deteccion de \texttt{<button>} anidado dentro de \texttt{<Link>} en \texttt{audit\_doodle\_ui.mjs} (lineas 125--136).}]
+const tarjetaSrc = fs.existsSync(filesToInspect[3].full)
+  ? fs.readFileSync(filesToInspect[3].full, "utf8")
+  : "";
+const nestedButtonInLink =
+  /<Link\b(?:(?!<\/Link>)[\s\S])*?<button\b[\s\S]*?<\/Link>/.test(tarjetaSrc);
+addCheck(
+  "html:no-nested-button-in-link",
+  "HTML Semantics",
+  !nestedButtonInLink,
+  nestedButtonInLink
+    ? "Found <button> nested inside <Link>!"
+    : "Clean sibling interactive controls (no <button> inside <Link>)"
+);
+\end{lstlisting}
+
+\section{Hoja de Integracion CI Recomendada}
+Se recomienda incorporar en \texttt{package.json} y GitHub Actions: (1) suite unitaria con \texttt{vitest} cubriendo \texttt{auth.ts}, \texttt{cryptoFallback.ts}, \texttt{appStore.ts} y \texttt{MathTex.tsx}; (2) al menos 3 flujos E2E criticos con Playwright (\textit{registro local}, \textit{resolucion de nodo STEM con swipe} y \textit{apertura de laboratorio Canvas}); y (3) ejecucion automatica de \texttt{audit\_doodle\_ui.mjs} en cada Pull Request hacia \texttt{main}.
+
+\end{document}

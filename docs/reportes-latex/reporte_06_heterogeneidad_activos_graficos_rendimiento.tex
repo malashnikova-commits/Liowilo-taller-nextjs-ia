@@ -1,0 +1,188 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{papercream}{HTML}{FBF6EA}
+\definecolor{kidelectric}{HTML}{1E6BFF}
+\definecolor{mintok}{HTML}{00C853}
+\definecolor{codebg}{HTML}{F6F8FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=kidelectric,
+  pdftitle={Reporte 06: Heterogeneidad de Activos Graficos y Rendimiento}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!35},
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b
+}
+
+\newtcolorbox{aciertobox}[1]{
+  colback=papercream,
+  colframe=gibraltar,
+  fonttitle=\bfseries,
+  title=#1,
+  arc=3pt
+}
+
+\title{\textbf{Reporte 06: Heterogeneidad de Activos Gráficos y Rendimiento}\\
+\large Auditoría de 4 Pipelines Visuales, Vista \texttt{galeria} sin Virtualización y Fallback \texttt{SvgAssetArt}}
+\author{Especialista en Diseño, CSS y UX}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se auditan los cuatro \textit{pipelines} de activos gráficos presentes en \texttt{taller-nextjs-ia}: 9 ilustraciones JPG en \texttt{public/ilustraciones/}, 29 sprites PNG en \texttt{public/assets/}, 138 retratos SVG procedurales en \texttt{RetratosPersonajesSVG.tsx} y 110 GIFs animados en \texttt{public/assets/gifs-110/}. Se analiza el cuello de botella de red y decodificación en la pestaña \texttt{galeria} de \texttt{GlobalWallView.tsx} por ausencia de virtualización y \textit{lazy loading}, y se destaca como acierto arquitectónico el componente \texttt{SvgAssetArt} con respaldo \textit{onError} hacia SVG \textit{Grainy-Blur}.
+\end{abstract}
+
+\section{Inventario de los 4 Pipelines Gráficos}
+La inspección directa del sistema de archivos en \texttt{public/} y de los módulos en \texttt{src/} confirma la coexistencia de cuatro formatos gráficos heterogéneos con pesos, resoluciones y estrategias de carga dispares (Tabla~\ref{tab:pipelines}).
+
+\begin{table}[htbp]
+\centering
+\caption{Inventario cuantitativo de los cuatro \textit{pipelines} gráficos en \texttt{taller-nextjs-ia}.}
+\label{tab:pipelines}
+\begin{tabularx}{\textwidth}{@{}llccX@{}}
+\toprule
+\textbf{Pipeline} & \textbf{Ubicación} & \textbf{Cantidad} & \textbf{Peso Total} & \textbf{Mecanismo de Consumo} \\
+\midrule
+Ilustraciones JPG & \texttt{public/ilustraciones/} & 9 & $3\,759.9\text{ KB}$ & \texttt{<img>} / fondos editoriales \\
+Sprites PNG 2.5D & \texttt{public/assets/} & 29 & $1\,606.8\text{ KB}$ & \texttt{ASSETS\_GAMIFICATION} (\texttt{assetsManifest.ts}) \\
+Retratos SVG & \texttt{RetratosPersonajesSVG.tsx} & 138 & Inline JSX & Generación procedural desde \texttt{datosPersonajes*.ts} \\
+Referentes GIF & \texttt{public/assets/gifs-110/} & 110 & $20.23\text{ MB}$ & \texttt{SvgAssetArt} en \texttt{GlobalWallView.tsx} (\texttt{galeria}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Mientras los 29 PNGs se centralizan en \texttt{src/lib/assetsManifest.ts} (\texttt{ASSETS\_GAMIFICATION}) y los 138 retratos de \texttt{RetratosPersonajesSVG.tsx} se dibujan en memoria mediante primitivas SVG (\texttt{<circle>}, \texttt{<path>}, \texttt{<polygon>}) sin peticiones de red adicionales, los 9 JPGs y 110 GIFs se sirven como recursos estáticos sin compresión adaptativa ni \texttt{next/image}.
+
+\begin{lstlisting}[caption={Ejemplo de consumo PNG y SVG procedural en assetsManifest.ts y RetratosPersonajesSVG.tsx.}]
+// src/lib/assetsManifest.ts (lineas 10-18)
+economia: {
+  coinPumaPeso: "/assets/gamification/coin-puma-peso.png",
+  gemGarritaCristal: "/assets/gamification/gem-garrita-cristal.png",
+  streakFire: "/assets/gamification/icon-streak-fire.png",
+},
+
+// src/components/sketch/RetratosPersonajesSVG.tsx (lineas 28-35)
+const tieneLentes = !mentor.femenino && mentor.eraId >= 4 && num % 3 === 0;
+return (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" fill="#FEFEFA" />
+\end{lstlisting}
+
+\section{Cuello de Botella en la Vista \texttt{galeria}}
+En \texttt{src/components/meta/GlobalWallView.tsx} (líneas 777--848), la pestaña \texttt{galeria} renderiza simultáneamente todos los elementos filtrados de \texttt{STEM\_REFERENTS\_110} (110 tarjetas por defecto cuando el filtro es \texttt{"Todos"}):
+
+\begin{lstlisting}[caption={Renderizado completo sin virtualizacion ni lazy loading en GlobalWallView.tsx (lineas 807-830).}]
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+  {STEM_REFERENTS_110.filter((item) => {
+    const cat = state.session.galleryFilter || "Todos";
+    if (cat !== "Todos" && item.category !== cat) return false;
+    ...
+    return true;
+  }).map((item) => (
+    <article key={item.id} className="doodle-card-sm flex flex-col ...">
+      <SvgAssetArt
+        id={item.id}
+        title={item.title}
+        accent={item.accent}
+        className="h-24 w-24"
+      />
+\end{lstlisting}
+
+Al no utilizar paginación, virtualización de lista (\textit{windowing}, presente en cambio en \texttt{MapaSinuosoVirtualizado.tsx}) ni el atributo nativo \texttt{loading="lazy"} en la etiqueta \texttt{<img>} dentro de \texttt{SvgAssetArt}, abrir la pestaña \texttt{galeria} dispara hasta \textbf{110 peticiones HTTP} concurrentes por un total de \textbf{20.23 MB} de GIFs animados, saturando el hilo de decodificación de imágenes y la memoria de textura de la GPU en dispositivos móviles.
+
+\section{Acierto Arquitectónico: \texttt{SvgAssetArt} con Fallback \textit{Grainy-Blur}}
+A pesar del coste de la galería sin virtualizar, el diseño de \texttt{SvgAssetArt} en \texttt{src/components/meta/SvgAssetBank.tsx} (líneas 48--162) constituye un acierto de resiliencia visual. Si un archivo GIF no existe o falla en red, el manejador \texttt{onError={() => setImgFailed(true)}} conmuta sin parpadeo hacia un SVG vectorial procedural con gradiente radial (\textit{Grainy-Blur}) y animaciones CSS (\texttt{.svg-pulse}, \texttt{.svg-float}) acopladas al color semántico de \texttt{paletaCampos.ts}.
+
+\begin{aciertobox}{Resiliencia de \texttt{SvgAssetArt}}
+El componente evita íconos rotos del navegador (\textit{broken image}) y mantiene coherencia cromática por prefijo (\texttt{mat\_}, \texttt{men\_}, \texttt{shop\_}, \texttt{ach\_}, \texttt{mis\_}, \texttt{lob\_}, \texttt{stk\_}) o por código de campo (\texttt{M02}, \texttt{F14}).
+\end{aciertobox}
+
+\begin{lstlisting}[caption={Conmutacion resiliente por onError en src/components/meta/SvgAssetBank.tsx (lineas 61-86).}]
+const gifSrc = directSrc ? id : `/assets/gifs-110/${id}.gif`;
+const shouldShowImg = (preferGif || directSrc) && !imgFailed && Boolean(id);
+
+if (shouldShowImg) {
+  return (
+    <img
+      src={gifSrc}
+      alt={title || id}
+      onError={() => setImgFailed(true)}
+      className={`rounded-2xl border-2 border-[#123850] bg-[#FEFEFA] object-cover ${className}`}
+    />
+  );
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.9cm and 1.4cm,
+  box/.style={draw=gibraltar, very thick, rounded corners=4pt, fill=papercream, align=center, minimum width=3.5cm, minimum height=0.85cm, font=\small},
+  ok/.style={draw=gibraltar, very thick, rounded corners=4pt, fill=mintok!20, align=center, minimum width=3.8cm, minimum height=0.85cm, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, gibraltar}
+]
+  \node[box] (start) {\texttt{SvgAssetArt(id)}\\(\texttt{preferGif = true})};
+  \node[box, below=of start] (img) {\texttt{<img src="/assets/gifs-110/\{id\}.gif" />}};
+  \node[ok, below left=1.0cm and 0.4cm of img] (oknode) {Render GIF animado\\(Sin \texttt{loading="lazy"})};
+  \node[ok, below right=1.0cm and 0.4cm of img] (fb) {Fallback SVG Grainy-Blur\\(\texttt{radialGradient} + \texttt{svg-float})};
+
+  \draw[arr] (start) -- (img);
+  \draw[arr] (img) -- node[left, font=\footnotesize]{Carga OK} (oknode);
+  \draw[arr] (img) -- node[right, font=\footnotesize]{\texttt{onError}} (fb);
+\end{tikzpicture}
+\caption{Flujo de renderizado y degradación elegante en \texttt{SvgAssetArt}.}
+\label{fig:svg_fallback}
+\end{figure}
+
+\section{Plan de Remediación}
+\begin{enumerate}
+  \item \textbf{Carga diferida inmediata:} Añadir \texttt{loading="lazy"} y \texttt{decoding="async"} a la etiqueta \texttt{<img>} en \texttt{SvgAssetBank.tsx}, junto con \texttt{width} y \texttt{height} explícitos para prevenir \textit{Cumulative Layout Shift} (CLS).
+  \item \textbf{Virtualización o paginación en \texttt{galeria}:} Implementar \textit{windowing} (por filas de 2--4 columnas con \texttt{IntersectionObserver} o \texttt{@tanstack/react-virtual}) o paginación por lotes de 24 tarjetas en \texttt{GlobalWallView.tsx}.
+  \item \textbf{Transcodificación de activos pesados:} Convertir los 110 GIFs ($20.23\text{ MB}$) a \textbf{WebP animado} o \textbf{MP4/WebM} silencioso en bucle (reducción estimada de peso $> 75\%$), y optimizar los 9 JPGs ($3.76\text{ MB}$) y 29 PNGs ($1.61\text{ MB}$) mediante \texttt{next/image} o AVIF/WebP.
+  \item \textbf{Unificación de retratos:} Consolidar \texttt{RetratosPersonajesSVG.tsx} (138 mentores) con el registro de \texttt{SvgAssetBank.tsx} para operar bajo un único contrato de avatar.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Impacto esperado de la optimización de activos en la vista \texttt{galeria}.}
+\label{tab:impacto_perf}
+\begin{tabularx}{\textwidth}{@{}lccX@{}}
+\toprule
+\textbf{Métrica} & \textbf{Estado Actual} & \textbf{Meta Post-Remediación} & \textbf{Mecanismo} \\
+\midrule
+Peticiones iniciales (\texttt{galeria}) & 110 GIFs simultáneos & $\le 16$ visibles & Virtualización + \texttt{loading="lazy"} \\
+Transferencia de galería & $20.23\text{ MB}$ & $< 3.5\text{ MB}$ & Transcodificación GIF $\to$ WebP/WebM \\
+Estabilidad visual (CLS) & Sin \texttt{width}/\texttt{height} & $\text{CLS} < 0.05$ & Dimensiones fijas + SVG \textit{fallback} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

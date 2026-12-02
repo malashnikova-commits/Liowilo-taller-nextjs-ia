@@ -1,0 +1,193 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{coral}{HTML}{FF3366}
+\definecolor{mint}{HTML}{00C853}
+\definecolor{electric}{HTML}{1E6BFF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=electric,
+  pdftitle={Reporte 10: Seguridad en Cliente, Autenticacion y Modo Admin}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{babypowder},
+  frame=single,
+  rulecolor=\color{gibraltar},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\title{\textbf{\color{gibraltar}Reporte Tecnico 10: Seguridad en Cliente, Autenticacion Criptografica y Compuerta Admin}}
+\author{Especialista en Ingenieria, Motores Interactivos, Seguridad y Calidad \\ Proyecto \texttt{taller-nextjs-ia} (\texttt{PUMA-META STEM})}
+\date{Auditoria de Codigo Fuente -- Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=babypowder,colframe=gibraltar,title=\textbf{Resumen Ejecutivo}]
+La migracion hacia una arquitectura 100\% local en el navegador (\textit{local-first}) en \texttt{taller-nextjs-ia} elimino superficies de ataque criticas mediante la \textbf{purga total de Supabase y puentes PowerShell}. Asimismo, el modulo \texttt{src/lib/auth.ts} implementa derivacion de claves \textbf{PBKDF2-HMAC-SHA256 con 120,000 iteraciones}, comparacion de hashes en \textbf{tiempo constante} y un respaldo criptografico puro en \texttt{src/lib/cryptoFallback.ts} para contextos HTTP en red local. No obstante, persisten dos riesgos estructurales en el nuevo modulo \texttt{meta}: (1) el acceso administrador mediante \texttt{adminPin: "2026"} opera como una \textbf{compuerta exclusivamente de UX} expuesta en el cliente, y (2) la serializacion de imagenes \texttt{DataURL} en \texttt{localStorage} amenaza con agotar la cuota estandar de $5\,\text{MB}$ por origen.
+\end{tcolorbox}
+
+\section{Aciertos de Seguridad: Purga de Superficie y Criptografia en Cliente}
+
+\subsection{Eliminacion de Dependencias Remotas y Puentes de Sistema}
+Durante la consolidacion hacia \texttt{edu\_meta\_platform\_v2}, el proyecto purgo los modulos \texttt{src/app/supabase/}, \texttt{src/lib/supabase.ts}, \texttt{src/lib/storage/cloudSync.ts} y \texttt{src/lib/storage/powershellBridge.ts}, limpiando sus referencias en \texttt{auth.ts}, \texttt{useAutoSave.ts} y \texttt{BarraSuperior.tsx}. Desde la perspectiva de seguridad defensiva:
+\begin{itemize}
+  \item Se elimina la exposicion de llaves anonimas o URLs de proyecto en el bundle publico de Next.js.
+  \item Se suprime cualquier vector de ejecucion local o puente hacia PowerShell desde el entorno de desarrollo.
+  \item Toda la persistencia pasa a residir en el sandbox del navegador del usuario (\texttt{window.localStorage}), reduciendo el modelo de amenazas a integridad local y proteccion de cuentas compartidas en equipos de laboratorio escolar.
+\end{itemize}
+
+\subsection{PBKDF2-HMAC-SHA256 (120,000 Iteraciones) y Respaldo en Tiempo Constante}
+En \texttt{src/lib/auth.ts} (lineas 164--201), las credenciales de cuentas predefinidas (\texttt{CUENTAS\_PREDEFINIDAS}) no almacenan contrasenas en texto claro, sino pares \texttt{saltHex} (128 bits) y \texttt{pbkdf2Hex} (256 bits). La funcion \texttt{derivarPBKDF2Hex} sigue una ruta dual:
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.0cm and 1.2cm,
+  box/.style={draw=gibraltar, thick, rounded corners=4pt, fill=babypowder, minimum width=3.2cm, minimum height=0.95cm, align=center, font=\small},
+  dec/.style={draw=goldcoast, thick, diamond, aspect=2.2, fill=goldcoast!15, align=center, font=\footnotesize},
+  ok/.style={draw=mint, thick, rounded corners=4pt, fill=mint!10, minimum width=3.5cm, minimum height=0.95cm, align=center, font=\footnotesize}
+]
+  \node[box] (in) {\texttt{derivarPBKDF2Hex(pass, salt)}};
+  \node[dec, below=of in] (chk) {\texttt{globalThis.crypto?.subtle}?};
+  \node[ok, below left=0.9cm and 0.6cm of chk] (wc) {Web Crypto API nativa\\(\texttt{PBKDF2}, \texttt{SHA-256}, $120{,}000$ iter.)};
+  \node[ok, below right=0.9cm and 0.6cm of chk] (fb) {\texttt{cryptoFallback.ts}\\(\texttt{pbkdf2HmacSha256Fallback})};
+  \node[box, below=2.3cm of chk] (ct) {\texttt{compararTiempoConstante(a, b)}\\(XOR bit a bit sin corte temprano)};
+
+  \draw[-{Stealth}, thick, gibraltar] (in) -- (chk);
+  \draw[-{Stealth}, thick, mint] (chk) -| node[above, pos=0.25, font=\scriptsize]{HTTPS / localhost} (wc);
+  \draw[-{Stealth}, thick, goldcoast] (chk) -| node[above, pos=0.25, font=\scriptsize]{HTTP LAN / catch} (fb);
+  \draw[-{Stealth}, thick, gibraltar] (wc) |- (ct);
+  \draw[-{Stealth}, thick, gibraltar] (fb) |- (ct);
+\end{tikzpicture}
+\caption{Ruta criptografica dual en \texttt{auth.ts} y \texttt{cryptoFallback.ts} con verificacion en tiempo constante.}
+\label{fig:crypto-dual}
+\end{figure}
+
+\begin{lstlisting}[language=Java,caption={Comparacion en tiempo constante en \texttt{src/lib/auth.ts} (lineas 194--201).}]
+function compararTiempoConstante(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+\end{lstlisting}
+
+El archivo \texttt{src/lib/cryptoFallback.ts} (125 lineas) implementa desde cero \texttt{sha256Bytes}, \texttt{hmacSha256} y \texttt{pbkdf2HmacSha256Fallback} usando \texttt{Uint32Array} y operaciones bit a bit. Esto resuelve un fallo frecuente en aulas universitarias donde el servidor de desarrollo se accede por IP en red local (\texttt{http://192.168.x.x:3000}), contexto en el que los navegadores deshabilitan \texttt{window.crypto.subtle}.
+
+\section{Vulnerabilidades y Riesgos en el Modulo \texttt{meta}}
+
+\subsection{Compuerta Administrador \texttt{adminPin: "2026"} Solo UX}
+En \texttt{src/store/appStore.ts} (lineas 134 y 308) y \texttt{src/components/meta/RegistrationView.tsx} (lineas 85, 168 y 198), el rol de administrador se desbloquea comparando directamente una cadena literal:
+
+\begin{lstlisting}[language=Java,caption={Verificacion en texto plano de \texttt{adminPin} en \texttt{RegistrationView.tsx}.}]
+// appStore.ts: adminPin: "2026"
+// RegistrationView.tsx (linea 85):
+if (adminPinInput.trim() === state.session.adminPin) {
+  setAdminPinInput("");
+  // Activa rol administrador en el store local
+}
+\end{lstlisting}
+
+Incluso el tooltip de la interfaz (\texttt{data-tooltip="Acceso Administrador (PIN 2026)"}) y el atributo \texttt{placeholder="2026"} revelan el PIN al usuario. En consecuencia, \texttt{adminPin} \textbf{no constituye un control de seguridad}: cualquier estudiante puede inspeccionar el bundle JS o editar \texttt{edu\_meta\_platform\_v2} en DevTools para escalar privilegios locales.
+
+\subsection{Riesgo de Saturacion de Cuota (5 MB) en \texttt{localStorage} por \texttt{DataURL}}
+En \texttt{src/components/meta/LobbyView.tsx} (linea 167), la carga de ilustraciones utiliza \texttt{FileReader.readAsDataURL(file)} sin compresion, redimensionamiento en Canvas ni validacion de tamano maximo en bytes. Posteriormente, la cadena Base64 se guarda dentro de \texttt{state.lobbyPosts} y se serializa en \texttt{appStore.ts} mediante \texttt{window.localStorage.setItem(STORAGE\_KEY, JSON.stringify(state))}.
+
+\begin{lstlisting}[language=Java,caption={Carga sin compresion de \texttt{DataURL} en \texttt{LobbyView.tsx} (lineas 157--169).}]
+const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === "string") {
+      setFormIllustration(reader.result);
+      soundEngine.coin();
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+};
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Matriz de riesgos de seguridad y persistencia en cliente.}
+\label{tab:riesgos-cliente}
+\begin{tabularx}{\textwidth}{@{}llXl@{}}
+\toprule
+\textbf{Hallazgo} & \textbf{Archivo} & \textbf{Impacto Tecnico} & \textbf{Severidad} \\
+\midrule
+PIN \texttt{"2026"} en claro & \texttt{RegistrationView.tsx}, \texttt{appStore.ts} & Compuerta solo UX; trivialmente evasible via DevTools o tooltip. & Media (UX) \\
+Imagenes \texttt{DataURL} sin limite & \texttt{LobbyView.tsx} & Base64 expande $+33\%$; $3$ fotos de $1.5\,\text{MB}$ superan el limite de $5\,\text{MB}$ y provocan \texttt{QuotaExceededError}. & Alta \\
+\texttt{CODIGO\_TUTOR\_DEMO} & \texttt{auth.ts} & Fallback \texttt{"TUTOR2026"} compilado en cliente si falta variable de entorno. & Baja (Demo) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Derivacion PBKDF2 y Modelo de Amenazas en Equipos Compartidos}
+El siguiente fragmento de \texttt{src/lib/auth.ts} (lineas 164--192) ilustra la transicion transparente entre la API nativa del navegador y el respaldo puro en TypeScript:
+
+\begin{lstlisting}[language=Java,caption={Derivacion PBKDF2-HMAC-SHA256 con 120,000 iteraciones en \texttt{src/lib/auth.ts}.}]
+export async function derivarPBKDF2Hex(password: string, saltHex: string): Promise<string> {
+  const passBytes = new TextEncoder().encode(password);
+  const saltBytes = hexABytes(saltHex);
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
+    try {
+      const clave = await subtle.importKey("raw", passBytes, "PBKDF2", false, ["deriveBits"]);
+      const bits = await subtle.deriveBits(
+        { name: "PBKDF2", salt: saltBytes, iterations: 120000, hash: "SHA-256" },
+        clave,
+        256
+      );
+      return Array.from(new Uint8Array(bits))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch {
+      // Continuar con respaldo JS puro
+    }
+  }
+  const derived = pbkdf2HmacSha256Fallback(passBytes, saltBytes, 120000);
+  return Array.from(derived)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+\end{lstlisting}
+
+Desde el punto de vista de modelo de amenazas en aulas universitarias, el uso de \texttt{120,000} iteraciones de PBKDF2-HMAC-SHA256 ofrece una proteccion robusta contra ataques de fuerza bruta offline si un atacante extrae el objeto \texttt{plataforma-usuarios-v1} de \texttt{localStorage}. Adicionalmente, la migracion en \texttt{appStore.ts} hacia \texttt{edu\_meta\_platform\_v2} conserva compatibilidad hacia atras sin exponer tokens de sesion remotos.
+
+\section{Recomendaciones de Endurecimiento}
+\begin{enumerate}
+  \item \textbf{Cuota de almacenamiento:} Antes de invocar \texttt{setState} en \texttt{LobbyView.tsx}, redimensionar toda imagen subida mediante un \texttt{<canvas>} oculto a un maximo de $512 \times 512\,\text{px}$ en formato \texttt{image/webp} con calidad $0.75$ (reduciendo archivos de $2\,\text{MB}$ a $< 45\,\text{KB}$), o migrar adjuntos binarios a \texttt{IndexedDB}.
+  \item \textbf{Higiene del PIN:} Si el modo docente requiere proteccion frente a alumnos curiosos en equipos compartidos, verificar el PIN contra un hash derivado con \texttt{derivarPBKDF2Hex} y eliminar el valor \texttt{"2026"} del \texttt{placeholder} y \texttt{data-tooltip}.
+  \item \textbf{Manejo de \texttt{QuotaExceededError}:} Envolver \texttt{localStorage.setItem} en \texttt{appStore.ts} con una notificacion visible al usuario cuando la cuota este cerca del limite de $5\,\text{MB}$, ofreciendo exportar el estado via \texttt{exportStateJSON()}.
+\end{enumerate}
+
+\end{document}

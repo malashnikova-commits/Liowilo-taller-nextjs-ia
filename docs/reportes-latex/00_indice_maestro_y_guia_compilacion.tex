@@ -1,0 +1,222 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{C68B00}
+\definecolor{softblue}{HTML}{EAF2F8}
+\definecolor{softamber}{HTML}{FEF9E7}
+\definecolor{slateink}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=gibraltar,
+    urlcolor=goldcoast,
+    citecolor=gibraltar,
+    pdftitle={Indice Maestro y Guia de Compilacion - Reportes Tecnicos PUMA-META STEM},
+    pdfauthor={Especialista en Curriculo Universitario de Ingenieria de Software}
+}
+
+\tcbset{
+    colback=softblue,
+    colframe=gibraltar,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=6pt,
+    right=6pt,
+    top=5pt,
+    bottom=5pt
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gibraltar!40},
+    breaklines=true,
+    showstringspaces=false,
+    keywordstyle=\color{gibraltar}\bfseries,
+    commentstyle=\color{slateink}\itshape,
+    stringstyle=\color{goldcoast!80!black}
+}
+
+\title{
+    \vspace{-0.8cm}
+    {\Large\textbf{Paquete Documental de Auditor\'ia T\'ecnica e Ingenier\'ia de Software}}\\[0.3cm]
+    {\LARGE\color{gibraltar}\textbf{\'Indice Maestro, Mapa de Hallazgos y Gu\'ia de Compilaci\'on LaTeX}}\\[0.25cm]
+    {\normalsize Proyecto \texttt{PUMA-META STEM} --- Colecci\'on de 12 Reportes T\'ecnicos y Temario Universitario}
+}
+\author{Especialista en Curr\'iculo Universitario de Ingenier\'ia de Software}
+\date{Diciembre 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Este documento act\'ua como gu\'ia central del paquete de ingenier\'ia ubicado en \texttt{docs/reportes-latex/}. Consolida el cat\'alogo de los doce reportes t\'ecnicos de auditor\'ia sobre la plataforma \texttt{PUMA-META STEM} junto con el temario universitario de Ingenier\'ia de Software e IA como herramienta de ensamble, presenta el mapa de hallazgos (severidad, m\'odulos afectados, fallos frente a aciertos) y detalla las instrucciones reproducibles de compilaci\'on en Overleaf, TeX Live local y Visual Studio Code con LaTeX Workshop.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{\'Indice Maestro del Paquete Documental}
+
+El repositorio documental consta de 14 archivos \texttt{.tex} autocontenidos, cada uno compilable de forma independiente sin dependencias de pre\'ambulo externo.
+
+\begin{table}[htbp]
+\centering
+\caption{Cat\'alogo completo de documentos LaTeX en \texttt{docs/reportes-latex/}}
+\label{tab:catalogo_maestro}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Clave} & \textbf{Archivo} & \textbf{Eje Tem\'atico y Alcance} \\
+\midrule
+00 & \texttt{00\_indice\_maestro\_y\_guia\_compilacion.tex} & \'Indice maestro, mapa de hallazgos y gu\'ia de compilaci\'on. \\
+R01 & \texttt{reporte\_01\_arquitectura\_evolucion\_capas.tex} & Arqueolog\'ia de 5 oleadas, m\'odulos hu\'erfanos e impacto en \texttt{tsc}. \\
+R02 & \texttt{reporte\_02\_estado\_dual\_persistencia\_hidratacion.tex} & Estado dual (\texttt{appStore.ts} vs \texttt{AuthProvider} + \texttt{localDB.ts}). \\
+R03 & \texttt{reporte\_03\_sistema\_diseno\_choque\_gramaticas\_visuales.tex} & Choque est\'etico crema/pastel vs Kidcore y barra superior dual. \\
+R04 & \texttt{reporte\_04\_cascada\_css\_temas\_especificidad\_tailwind.tex} & Cascada Tailwind v4, bug blanco-sobre-blanco y temas nocturnos. \\
+R05 & \texttt{reporte\_05\_iconografia\_pura\_tooltips\_carga\_cognitiva.tex} & Heur\'isticas de Nielsen, recorte de tooltips y brecha t\'actil/m\'ovil. \\
+R06 & \texttt{reporte\_06\_heterogeneidad\_activos\_graficos\_rendimiento.tex} & 4 pipelines gr\'aficos sin virtualizaci\'on y fallback \texttt{SvgAssetArt}. \\
+R07 & \texttt{reporte\_07\_homologacion\_curricular\_15\_materias\_vs\_52\_campos.tex} & Divergencia 15 materias vs 52 campos, \texttt{MENTOR\_NAMES} y DAG. \\
+R08 & \texttt{reporte\_08\_motores\_interactivos\_audio\_particulas\_fisica\_ui.tex} & Duplicaci\'on de 3 motores de audio, 2 de part\'iculas y swipe Tinder. \\
+R09 & \texttt{reporte\_09\_renderizado\_matematico\_ejecucion\_cientifica\_cliente.tex} & \texttt{<MathTex />} (KaTeX CDN/SSR) y peso de Pyodide en cliente. \\
+R10 & \texttt{reporte\_10\_seguridad\_cliente\_autenticacion\_modo\_admin.tex} & Compuerta UX \texttt{adminPin}, cuota \texttt{localStorage} y PBKDF2. \\
+R11 & \texttt{reporte\_11\_calidad\_automatizada\_auditoria\_ci\_despliegue.tex} & Scripts de auditor\'ia, 62 rutas SSG, Vercel y \texttt{GIT\_INDEX\_FILE}. \\
+R12 & \texttt{reporte\_12\_orquestacion\_multiagente\_deuda\_tecnica\_hoja\_ruta.tex} & Enjambre \texttt{/swarm}, $O_i \cap O_j = \emptyset$, costuras sem\'anticas y v3.0. \\
+T01 & \texttt{temario\_ingenieria\_software\_ia\_ensamble.tex} & Temario universitario completo (Unidades 1--7) con casos y r\'ubricas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.75cm and 0.9cm,
+    eje/.style={draw=gibraltar, fill=softblue, rounded corners=3pt, minimum width=3.1cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    raiz/.style={draw=goldcoast!90!black, fill=softamber, rounded corners=3pt, minimum width=4.8cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, gibraltar}
+]
+\node[raiz] (idx) {\texttt{00\_indice\_maestro\_y\_guia\_compilacion.tex}};
+\node[eje, below left=1.0cm and 2.1cm of idx] (arq) {Arquitectura y Curr\'iculo\\(R01, R02, R07)};
+\node[eje, below left=1.0cm and -0.4cm of idx] (ux) {Dise\~no, CSS y UX\\(R03--R06)};
+\node[eje, below right=1.0cm and -0.4cm of idx] (ing) {Motores y Calidad\\(R08--R12)};
+\node[eje, below right=1.0cm and 2.1cm of idx] (tem) {Curr\'iculo Universitario\\(Temario U1--U7)};
+
+\draw[arrow] (idx) -- (arq);
+\draw[arrow] (idx) -- (ux);
+\draw[arrow] (idx) -- (ing);
+\draw[arrow] (idx) -- (tem);
+\end{tikzpicture}
+\caption{Organizaci\'on estructural de los 14 documentos del paquete LaTeX.}
+\label{fig:mapa_paquete}
+\end{figure}
+
+\section{Mapa Consolidado de Hallazgos (Fallos vs Aciertos)}
+
+La Tabla~\ref{tab:mapa_hallazgos} resume los hallazgos t\'ecnicos verificados en el c\'odigo fuente de \texttt{PUMA-META STEM}, contrastando las brechas detectadas con los aciertos de ingenier\'ia presentes en el repositorio.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapa consolidado de hallazgos por reporte, severidad y m\'odulo afectado}
+\label{tab:mapa_hallazgos}
+\begin{tabularx}{\textwidth}{@{}l l l X X@{}}
+\toprule
+\textbf{Rep.} & \textbf{Sev.} & \textbf{M\'odulo(s)} & \textbf{Fallo o Brecha Detectada} & \textbf{Acierto Destacado} \\
+\midrule
+R01 & Alta & \texttt{PlataformaEducativa}, \texttt{universidad/*} & M\'odulos hu\'erfanos de 5 oleadas elevan \texttt{tsc} a $\sim 14.7\,\text{s}$. & Next.js App Router SSG limpio y modularidad por dominio. \\
+R02 & Cr\'itica & \texttt{appStore.ts}, \texttt{localDB.ts} & Estado dual desincronizado entre \texttt{/} y \texttt{/campo/[slug]}. & Timeout IDB de $350\,\text{ms}$, \texttt{onblocked} e hidrataci\'on s\'incrona. \\
+R03 & Alta & \texttt{MetaShell.tsx}, \texttt{BarraSuperior} & Choque entre crema/pastel y stickers Kidcore + barra dual. & Identidad visual distintiva y componentes \texttt{SketchCard}. \\
+R04 & Alta & \texttt{PureIcons.tsx}, \texttt{globals.css} & Clases \texttt{bg-\[\#FEFEFA\]} bloquean \texttt{ink-night} y \texttt{high-contrast}. & Paleta \texttt{paletaCampos.ts} verificada WCAG AAA ($\ge 7:1$). \\
+R05 & Media & \texttt{PureIcons.tsx}, CSS tooltips & Recorte de \texttt{[data-tooltip]::after} y falta de barra m\'ovil. & Iconograf\'ia SVG pura ligera y consistente en escritorio. \\
+R06 & Media & \texttt{galeria}, \texttt{public/assets} & 4 pipelines gr\'aficos (110 GIFs, 138 SVG) sin virtualizaci\'on. & Fallback \texttt{SvgAssetArt} con \texttt{onError} y Grainy-Blur. \\
+R07 & Cr\'itica & \texttt{MetaShell}, \texttt{stemCatalog110} & 15 materias vs 52 campos sin homologar; \texttt{men\_03} divergente. & Grafo ac\'iclico formal de 52 nodos (\texttt{verifyCurriculumDAG}). \\
+R08 & Media & \texttt{sonidosGlobal}, \texttt{SoundManager} & 3 motores de audio y 2 de part\'iculas duplicados. & Web Audio 100\% procedural y 52 laboratorios Canvas. \\
+R09 & Media & \texttt{MathTex}, Pyodide & Latencia y peso de Pyodide en navegador cliente. & Parser SSR offline de respaldo y KaTeX CDN resiliente. \\
+R10 & Alta & \texttt{AuthProvider}, \texttt{localStorage} & \texttt{adminPin: "2026"} solo UX; riesgo cuota 5\,MB por DataURL. & PBKDF2-HMAC-SHA256 (120k iter.), \texttt{cryptoFallback.ts}. \\
+R11 & Media & \texttt{scripts/}, Vercel CI & Ausencia de pruebas unitarias/E2E automatizadas en CI. & \texttt{audit\_doodle\_ui.mjs} (19/19), 62/62 SSG, \texttt{GIT\_INDEX\_FILE}. \\
+R12 & Alta & Orquestaci\'on \texttt{/swarm} & Costuras sem\'anticas entre workers paralelos aislados. & Propiedad disjunta $O_i \cap O_j = \emptyset$ y \texttt{BROWSER\_HOST\_FACTS}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Gu\'ia Paso a Paso de Compilaci\'on}
+
+Todos los documentos utilizan \texttt{utf8}, \texttt{T1}, \texttt{babel} con \texttt{es-noshorthands} y librer\'ias est\'andar de TeX Live (\texttt{tikz}, \texttt{booktabs}, \texttt{tabularx}, \texttt{tcolorbox}, \texttt{listings}, \texttt{hyperref}).
+
+\subsection{Opci\'on A: Compilaci\'on en Overleaf (Nube)}
+\begin{enumerate}
+    \item Cree un nuevo proyecto en Overleaf (\textbf{New Project} $\rightarrow$ \textbf{Blank Project}).
+    \item Suba el archivo \texttt{.tex} deseado desde \texttt{docs/reportes-latex/} (o suba un archivo \texttt{.zip} con los 14 archivos).
+    \item En el men\'u superior izquierdo (\textbf{Menu}), verifique que el compilador sea \textbf{pdfLaTeX} (recomendado por compatibilidad directa con \texttt{inputenc} y \texttt{fontenc}) o \textbf{XeLaTeX}.
+    \item Seleccione el archivo objetivo como \textit{Main document} y presione \textbf{Recompile}. Overleaf ejecuta autom\'aticamente las pasadas necesarias para resolver el \'indice (\texttt{\textbackslash tableofcontents}) y las referencias cruzadas.
+\end{enumerate}
+
+\subsection{Opci\'on B: Compilaci\'on Local con TeX Live / MiKTeX}
+Para generar el PDF localmente desde terminal (PowerShell en Windows o Bash en Linux/macOS), sit\'uese en \texttt{docs/reportes-latex/} y ejecute dos pasadas de \texttt{pdflatex} o utilice \texttt{latexmk}:
+
+\begin{lstlisting}[language=bash,caption={Comandos de compilacion local con pdflatex, xelatex y latexmk}]
+# Opcion 1: Doble pasada con pdflatex (resuelve TOC y referencias)
+pdflatex -interaction=nonstopmode temario_ingenieria_software_ia_ensamble.tex
+pdflatex -interaction=nonstopmode temario_ingenieria_software_ia_ensamble.tex
+
+# Opcion 2: Compilacion automatica con latexmk (recomendado)
+latexmk -pdf -interaction=nonstopmode 00_indice_maestro_y_guia_compilacion.tex
+
+# Opcion 3: Compilar todos los reportes en PowerShell
+Get-ChildItem *.tex | ForEach-Object {
+    latexmk -pdf -interaction=nonstopmode $_.Name
+}
+
+# Limpieza de archivos auxiliares (.aux, .log, .toc, .out)
+latexmk -c
+\end{lstlisting}
+
+\subsection{Opci\'on C: Visual Studio Code con LaTeX Workshop}
+\begin{enumerate}
+    \item Instale la extensi\'on \textbf{LaTeX Workshop} (\texttt{James-Yu.latex-workshop}) y aseg\'urese de tener TeX Live o MiKTeX en el \texttt{PATH} del sistema.
+    \item Agregue la siguiente configuraci\'on m\'inima en \texttt{.vscode/settings.json} para habilitar compilaci\'on limpia con \texttt{latexmk}:
+\end{enumerate}
+
+\begin{lstlisting}[caption={Configuracion recomendada en .vscode/settings.json para LaTeX Workshop}]
+{
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk",
+      "command": "latexmk",
+      "args": ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-pdf", "%DOC%"]
+    }
+  ],
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "latexmk (pdflatex)",
+      "tools": ["latexmk"]
+    }
+  ],
+  "latex-workshop.view.pdf.viewer": "tab"
+}
+\end{lstlisting}
+
+\begin{tcolorbox}[title={\textbf{Verificaci\'on Automatizada Pre-Compilaci\'on}}]
+Antes de compilar o integrar cambios al repositorio, ejecute el validador est\'atico incluido en el proyecto para comprobar existencia, balance LIFO de entornos, balance de llaves y escape de caracteres reservados en los 14 documentos:
+\begin{center}
+\texttt{node scripts/verificar-latex.mjs}
+\end{center}
+\end{tcolorbox}
+
+\end{document}

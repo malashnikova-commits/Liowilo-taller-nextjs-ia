@@ -1,0 +1,181 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{softmint}{HTML}{1B9E5A}
+\definecolor{coralalert}{HTML}{E05347}
+\definecolor{codebg}{HTML}{FBF6EA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=gibraltar,
+  pdftitle={Reporte 01: Arquitectura, Evolucion por Capas y Modulos Huerfanos}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  keywordstyle=\color{gibraltar}\bfseries,
+  commentstyle=\color{softmint!80!black},
+  stringstyle=\color{goldcoast!80!black}
+}
+
+\tcbset{
+  colback=babypowder,
+  colframe=gibraltar,
+  boxrule=0.8pt,
+  arc=3pt
+}
+
+\title{\textbf{Reporte Técnico 01: Arqueología Arquitectónica, Evolución en 5 Oleadas y Módulos Huérfanos en \texttt{taller-nextjs-ia}}}
+\author{Especialista en Arquitectura y Estado}
+\date{Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este informe documenta la arqueología estructural del repositorio \texttt{taller-nextjs-ia} a partir de la inspección directa de \texttt{src/} y del historial de confirmaciones (\textit{git log}). Se identifican cinco oleadas evolutivas superpuestas que explican la coexistencia de dos aplicaciones completas dentro del mismo árbol de código, la presencia de más de 4{,}400 líneas de componentes huérfanos (\texttt{PlataformaEducativa.tsx}, \texttt{components/universidad/*} y subconjuntos de \texttt{components/gamification/*}) y su impacto directo en el tiempo de verificación de tipos (\texttt{tsc --noEmit}, medido entre 11.42\,s y 14.7\,s). Asimismo, se destacan los aciertos de generación estática (SSG) en Next.js App Router para las 52 rutas de \texttt{/campo/[slug]} y se proponen acciones concretas de saneamiento.
+\end{abstract}
+
+\section{Arqueología de las 5 Oleadas Evolutivas}
+El análisis del historial de \textit{commits} y la distribución de directorios en \texttt{src/} revela que la plataforma no fue diseñada de forma monolítica desde el inicio, sino mediante cinco oleadas incrementales que añadieron capas sin retirar las anteriores:
+
+\begin{enumerate}
+  \item \textbf{Oleada 1 — Taller Base y Muro de Alumnos} (\texttt{8126a2e}--\texttt{ddfc5dd}): Rutas estáticas bajo \texttt{src/app/alumnos/*} (36 archivos en \texttt{src/app/}, 5{,}318 líneas totales incluyendo subrutas de estudiantes), \texttt{MuroInteractivo.tsx} y \texttt{TarjetaAlumno.tsx}.
+  \item \textbf{Oleada 2 — Plataforma Educativa Sketch Doodle} (\texttt{c9c9669}, \texttt{cc11f2d}, \texttt{301c995}): Introducción de \texttt{PlataformaEducativa.tsx} (1{,}241 líneas), autenticación dual (\texttt{AuthProvider.tsx} y \texttt{src/lib/auth.ts}), persistencia híbrida (\texttt{localDB.ts} con \texttt{IndexedDB}) y expansión curricular a 18 materias (\texttt{src/lib/curriculum/*}, 11 archivos, 4{,}787 líneas).
+  \item \textbf{Oleada 3 — Gamificación, Economía Dual, 138 Mentores y Juiciness} (\texttt{48c05e4}, \texttt{ecbb613}, \texttt{9d4cf90}): Creación de \texttt{src/components/universidad/*} (7 archivos, 2{,}590 líneas), \texttt{src/components/gamification/*} (6 archivos, 570 líneas), \texttt{src/lib/economia/*} (5 archivos, 1{,}179 líneas) y \texttt{useGameFeedback.tsx} (262 líneas).
+  \item \textbf{Oleada 4 — Homologación de 52 Campos, DAG y APB} (\texttt{f379982}): Incorporación de \texttt{src/data/fields*.ts} (32 campos de Matemática + 20 de Física + 208 ejercicios APB en \texttt{fieldsAPBExercises.ts} de 5{,}266 líneas), \texttt{src/components/fields/*} (5 archivos, 4{,}336 líneas) y la ruta dinámica SSG \texttt{src/app/campo/[slug]/page.tsx}.
+  \item \textbf{Oleada 5 — PUMA-META STEM Kidcore} (\texttt{d868a87}, \texttt{b891073}): Reemplazo de la vista raíz \texttt{/} en \texttt{src/app/page.tsx} por \texttt{MetaShell.tsx} (\texttt{src/components/meta/*}, 11 archivos, 5{,}431 líneas), un nuevo almacén global \texttt{src/store/appStore.ts} (722 líneas) y el catálogo \texttt{src/data/stemCatalog110.ts} (1{,}443 líneas).
+\end{enumerate}
+
+\section{Inventario Cuantitativo y Módulos Huérfanos}
+Al inspeccionar las importaciones reales desde \texttt{src/app/}, se constata que la entrada principal (\texttt{src/app/page.tsx}) únicamente monta \texttt{<MetaShell />}, mientras que \texttt{src/app/campo/[slug]/page.tsx} monta \texttt{<CampoDetalleClient />}. La búsqueda transversal de referencias a \texttt{PlataformaEducativa}, \texttt{components/universidad} y \texttt{components/gamification} confirma su desconexión casi total del grafo activo de rutas.
+
+\begin{table}[h!]
+\centering
+\caption{Distribución de archivos, líneas y estado de actividad por capa en \texttt{src/}.}
+\label{tab:inventario_capas}
+\begin{tabularx}{\textwidth}{lrrlX}
+\toprule
+\textbf{Directorio / Módulo} & \textbf{Archivos} & \textbf{Líneas} & \textbf{Estado} & \textbf{Observación Principal} \\
+\midrule
+\texttt{src/app/} & 36 & 5{,}318 & Activo & Raíz \texttt{/}, 52 SSG \texttt{/campo/[slug]} y \texttt{/alumnos/*}. \\
+\texttt{src/components/meta/} & 11 & 5{,}431 & Activo & Shell Kidcore de la Oleada 5 (\texttt{MetaShell.tsx}). \\
+\texttt{src/components/fields/} & 5 & 4{,}336 & Activo & \texttt{Hub52Campos}, \texttt{CurriculumDAG}, \texttt{CampoDetalleClient}. \\
+\texttt{src/data/} & 7 & 12{,}361 & Activo & 52 campos, 208 APB (\texttt{5{,}266} lín.) y \texttt{stemCatalog110.ts}. \\
+\texttt{src/lib/curriculum/} & 11 & 4{,}787 & Mixto & Catálogo legado de 18 materias; usado parcialmente en homologación. \\
+\texttt{src/components/plataforma/} & 1 & 1{,}155+ & \textbf{Huérfano} & \texttt{PlataformaEducativa.tsx} (1{,}241 lín. reales); 0 imports en \texttt{app/}. \\
+\texttt{src/components/universidad/} & 7 & 2{,}590 & \textbf{Huérfano} & Solo referenciado por \texttt{PlataformaEducativa.tsx}. \\
+\texttt{src/components/gamification/} & 6 & 570 & \textbf{Parcial} & 4 componentes vía \texttt{useGameFeedback.tsx}; 2 huérfanos. \\
+\texttt{src/store/} & 1 & 662+ & Activo & \texttt{appStore.ts} (722 lín. reales), estado exclusivo de \texttt{/}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{tcolorbox}[title=Hallazgo Crítico de Acoplamiento en \texttt{RootLayout}]
+Aunque \texttt{PlataformaEducativa.tsx} y \texttt{components/universidad/*} quedaron fuera del árbol de renderizado de \texttt{src/app/page.tsx}, \texttt{src/app/layout.tsx} continúa montando \texttt{AppStoreProvider}, \texttt{AuthProvider} y \texttt{GameFeedbackProvider} de manera simultánea en toda la aplicación. Esto obliga a incluir en el \textit{bundle} inicial de \texttt{/} los 4 componentes de \texttt{gamification/} importados por \texttt{useGameFeedback.tsx}, pese a que \texttt{MetaShell} utiliza su propio motor \texttt{ConfettiCanvas}.
+\end{tcolorbox}
+
+\section{Diagrama de Dependencias y Capas Evolutivas}
+La Figura~\ref{fig:capas_arquitectura} ilustra el acoplamiento entre las rutas activas de Next.js App Router y los subsistemas heredados.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  node distance=1.1cm and 1.6cm,
+  box/.style={draw=gibraltar, rounded corners=3pt, fill=babypowder, thick, align=center, minimum width=3.1cm, minimum height=0.85cm, font=\small},
+  orphan/.style={draw=coralalert, dashed, rounded corners=3pt, fill=coralalert!8, thick, align=center, minimum width=3.1cm, minimum height=0.85cm, font=\small},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=gibraltar},
+  deadarrow/.style={-{Stealth[length=2.5mm]}, dashed, thick, draw=coralalert}
+]
+  \node[box] (layout) {\texttt{app/layout.tsx}\\(\textit{3 Providers globales})};
+  \node[box, below left=1.1cm and 1.2cm of layout] (home) {\texttt{app/page.tsx}\\(\texttt{MetaShell})};
+  \node[box, below right=1.1cm and 1.2cm of layout] (campo) {\texttt{app/campo/[slug]}\\(\texttt{CampoDetalleClient})};
+
+  \node[box, below=1.0cm of home] (store) {\texttt{store/appStore.ts}\\\texttt{stemCatalog110.ts}};
+  \node[box, below=1.0cm of campo] (authdb) {\texttt{AuthProvider} + \texttt{localDB}\\\texttt{data/fields*.ts} (52)};
+
+  \node[orphan, right=1.8cm of layout] (plat) {\texttt{PlataformaEducativa.tsx}\\(1{,}241 lín. huérfana)};
+  \node[orphan, below=1.0cm of plat] (univ) {\texttt{universidad/*} (7)\\\texttt{NodeMapCanvas} (2)};
+
+  \draw[arrow] (layout) -- (home);
+  \draw[arrow] (layout) -- (campo);
+  \draw[arrow] (home) -- (store);
+  \draw[arrow] (campo) -- (authdb);
+  \draw[deadarrow] (plat) -- (univ);
+  \draw[deadarrow] (plat) -- node[above, font=\scriptsize, sloped]{desconectado} (campo);
+\end{tikzpicture}
+\caption{Grafo simplificado de dependencias activas (azul) frente a módulos huérfanos (rojo discontinuo).}
+\label{fig:capas_arquitectura}
+\end{figure}
+
+\section{Impacto en el Tiempo de Compilación (\texttt{tsc --noEmit})}
+En \texttt{tsconfig.json}, la regla \texttt{"include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ...]} obliga al compilador TypeScript (\texttt{^5.7.0} con \texttt{"strict": true}) a analizar la totalidad de los archivos del repositorio en cada verificación, incluyendo:
+\begin{itemize}
+  \item Los 8 archivos huérfanos de \texttt{plataforma/} y \texttt{universidad/} ($\approx 3{,}745$ líneas).
+  \item Los archivos masivos de datos tipados (\texttt{fieldsAPBExercises.ts} con 5{,}266 líneas, \texttt{stemCatalog110.ts} con 1{,}443 líneas y \texttt{datosPersonajes*.ts}).
+  \item Las 30+ páginas individuales de alumnos bajo \texttt{src/app/alumnos/*}.
+\end{itemize}
+La medición directa de \texttt{npx tsc --noEmit} arrojó \textbf{11.42\,s} en ejecución aislada (y hasta \textbf{$\sim$14.7\,s} bajo carga de compilación en \texttt{next build}). Este costo penaliza el ciclo de retroalimentación local y de integración continua sin aportar cobertura sobre código en producción para la parte huérfana.
+
+\section{Aciertos Arquitectónicos vs. Fallos Inconclusos}
+\subsection{Aciertos Destacados}
+El diseño de la ruta \texttt{src/app/campo/[slug]/page.tsx} aprovecha de forma ejemplar el modelo de Next.js App Router (v16.4.3):
+
+\begin{lstlisting}[language=Java,caption={Generacion estatica SSG de 52 rutas en src/app/campo/[slug]/page.tsx.}]
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return CURRICULUM_FIELDS.map((field) => ({
+    slug: field.slug,
+  }));
+}
+\end{lstlisting}
+
+Al combinar \texttt{dynamicParams = false} con \texttt{generateStaticParams()}, las 52 páginas de detalle curricular se pre-renderizan en tiempo de compilación (\textit{build-time SSG}), eliminando latencia de servidor y garantizando respuestas 404 deterministas para rutas inexistentes. Asimismo, la separación de los datos curriculares en \texttt{src/data/fields*.ts} permite reutilizar el mismo catálogo tanto en el cliente (\texttt{Hub52Campos.tsx} dentro de \texttt{MetaShell}) como en las rutas estáticas.
+
+\subsection{Fallos Inconclusos}
+\begin{enumerate}
+  \item \textbf{Migración incompleta de la Oleada 5}: Se sustituyó \texttt{PlataformaEducativa} en \texttt{src/app/page.tsx} por \texttt{MetaShell}, pero no se creó una ruta \texttt{/legacy} ni se archivó o eliminó el directorio \texttt{universidad/*}.
+  \item \textbf{Duplicación de sistemas de retroalimentación}: \texttt{GameFeedbackProvider} (\texttt{src/hooks/useGameFeedback.tsx}) se mantiene en \texttt{RootLayout} aunque \texttt{MetaShell} no lo consume.
+  \item \textbf{Degradación de tiempos de \texttt{tsc}}: La presencia de 3{,}700+ líneas inactivas y arreglos literales extensos dentro de archivos \texttt{.ts} incrementa innecesariamente la memoria y el tiempo de análisis estático.
+\end{enumerate}
+
+\section{Recomendaciones Accionables}
+\begin{table}[h!]
+\centering
+\caption{Plan de saneamiento arquitectónico priorizado.}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Prioridad} & \textbf{Objetivo} & \textbf{Acción Concreta} \\
+\midrule
+P0 & Reducir \texttt{tsc} y código muerto & Mover o eliminar \texttt{PlataformaEducativa.tsx}, \texttt{components/universidad/*} y los 2 componentes huérfanos de \texttt{gamification/} (\texttt{NodeMapCanvas.tsx}, \texttt{PageTransitionWrapper.tsx}) tras verificar en historial Git. \\
+P1 & Desacoplar \texttt{RootLayout} & Mover \texttt{GameFeedbackProvider} al layout específico de \texttt{/campo/[slug]} o unificarlo con el sistema de confeti y sonido de \texttt{MetaShell}. \\
+P2 & Optimizar \texttt{src/data/} & Externalizar los arreglos estáticos extensos (\texttt{fieldsAPBExercises.ts}) a archivos JSON validados por esquema para aliviar el analizador de tipos de TypeScript. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

@@ -1,0 +1,205 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{coral}{HTML}{FF3366}
+\definecolor{mint}{HTML}{00C853}
+\definecolor{electric}{HTML}{1E6BFF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=electric,
+  pdftitle={Reporte 08: Motores Interactivos, Audio Procedural, Particulas y Fisica UI}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{babypowder},
+  frame=single,
+  rulecolor=\color{gibraltar},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\title{\textbf{\color{gibraltar}Reporte Tecnico 08: Motores Interactivos, Audio Procedural, Particulas y Fisica UI}}
+\author{Especialista en Ingenieria, Motores Interactivos, Seguridad y Calidad \\ Proyecto \texttt{taller-nextjs-ia} (\texttt{PUMA-META STEM})}
+\date{Auditoria de Codigo Fuente -- Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{tcolorbox}[colback=babypowder,colframe=gibraltar,title=\textbf{Resumen Ejecutivo}]
+La plataforma \texttt{PUMA-META STEM} destaca por una arquitectura interactiva 100\% procedural en el navegador: sintetiza efectos sonoros mediante Web Audio API sin archivos MP3/WAV externos y despliega 52 simuladores visuales en Canvas 2D dentro de \texttt{FieldInteractiveLab.tsx}. Sin embargo, la auditoria de ingenieria revela una \textbf{duplicacion organica severa}: coexisten \textbf{tres motores de audio independientes} (\texttt{sonidosGlobal.ts}, \texttt{SoundManager.ts}, \texttt{soundEngine.ts}) con instancias separadas de \texttt{AudioContext}, y \textbf{dos motores de particulas/confeti} (\texttt{ConfettiCanvas.tsx} basado en Canvas 2D y \texttt{RewardFlightParticles.tsx} basado en nodos DOM). En contraste, la fisica de gestos tipo Tinder implementada con \texttt{setPointerCapture} en \texttt{StemNodeModal.tsx} constituye un acierto de ergonomia tactil y escritorio.
+\end{tcolorbox}
+
+\section{Contexto y Alcance de la Inspeccion}
+El objetivo de este reporte es evaluar la cohesion, eficiencia en tiempo de ejecucion y mantenibilidad de los subsistemas sensoriales y fisicos del cliente en \texttt{src/lib/} y \texttt{src/components/}. La tabla~\ref{tab:inventario-motores} resume los modulos inspeccionados directamente en el repositorio.
+
+\begin{table}[htbp]
+\centering
+\caption{Inventario de motores interactivos inspeccionados en \texttt{taller-nextjs-ia}.}
+\label{tab:inventario-motores}
+\begin{tabularx}{\textwidth}{@{}llXl@{}}
+\toprule
+\textbf{Subsistema} & \textbf{Archivo} & \textbf{Tecnologia / Mecanismo} & \textbf{Lineas} \\
+\midrule
+Audio v1 (Legacy) & \texttt{src/lib/sonidosGlobal.ts} & Web Audio API funcional, \texttt{globalAudioCtx} & 123 \\
+Audio v2 (POO) & \texttt{src/lib/SoundManager.ts} & Clase \texttt{ProceduralSoundManager}, \texttt{BiquadFilterNode} & 247 \\
+Audio v3 (Meta) & \texttt{src/lib/soundEngine.ts} & Clase \texttt{ProceduralSoundEngine}, volumen configurable & 111 \\
+Particulas Canvas & \texttt{src/components/meta/ConfettiCanvas.tsx} & \texttt{<canvas>} + \texttt{requestAnimationFrame} + evento \texttt{puma:confetti} & 254 \\
+Particulas DOM & \texttt{src/components/gamification/RewardFlightParticles.tsx} & Nodos \texttt{<div>} con \texttt{getBoundingClientRect()} y CSS & 122 \\
+Fisica Swipe UI & \texttt{src/components/meta/StemNodeModal.tsx} & Pointer Events + \texttt{setPointerCapture} + \texttt{touchAction} & 996 \\
+Labs Canvas (52) & \texttt{src/components/fields/FieldInteractiveLab.tsx} & Canvas 2D + 3 sliders por campo (\texttt{M01..M32}, \texttt{F01..F20}) & 2213 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Diagnostico de Audio: Tres Motores y Fragmentacion de \texttt{AudioContext}}
+
+\subsection{Analisis Comparativo de las Tres Implementaciones}
+Los navegadores modernos imponen un limite estricto de instancias activas de \texttt{AudioContext} por documento (tipicamente entre 6 y 8 contextos simultaneos) y bloquean la reproduccion automatica hasta que exista un gesto del usuario. La coexistencia de tres motores en paralelo fragmenta este recurso critico:
+
+\begin{enumerate}
+  \item \textbf{\texttt{src/lib/sonidosGlobal.ts} (123 lineas):} Exporta funciones puras (\texttt{playPop()}, \texttt{playToggle(activo)}, \texttt{playChime()}) y gestiona el estado global de silencio (\texttt{globalMuted}) mediante un \texttt{Set<MuteListener>}. Es consumido por \texttt{FieldInteractiveLab.tsx} y \texttt{APBExerciseModule.tsx}.
+  \item \textbf{\texttt{src/lib/SoundManager.ts} (247 lineas):} Importa las funciones de silencio de \texttt{sonidosGlobal.ts} (\texttt{isGlobalMuted}, \texttt{setGlobalMuted}, etc.), pero instancia su \textbf{propio} \texttt{private ctx: AudioContext | null = null} y un \texttt{noiseBuffer}. Agrega metodos ricos como \texttt{playCorrectArpeggio(comboStreak)} con progresion de semitonos $2^{\min(12, s)/12}$ y \texttt{playWrongThud()} con filtro pasa-bajos a $320\,\text{Hz}$.
+  \item \textbf{\texttt{src/lib/soundEngine.ts} (111 lineas):} Introducido para el modulo \texttt{meta} (\texttt{StemNodeModal.tsx}, \texttt{appStore.ts}). Mantiene una \textbf{tercera} instancia privada de \texttt{AudioContext}, ignora el bus de silencio de \texttt{sonidosGlobal.ts} y usa su propio metodo \texttt{configure(\{ enabled, volume \})} con escala de ganancia lineal multiplicada por \texttt{this.volume} (valor por defecto $0.65$).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.1cm and 1.4cm,
+  box/.style={draw=gibraltar, thick, rounded corners=4pt, fill=babypowder, minimum width=3.7cm, minimum height=1.1cm, align=center, font=\small},
+  ctx/.style={draw=coral, thick, rounded corners=4pt, fill=coral!10, minimum width=3.2cm, minimum height=0.85cm, align=center, font=\footnotesize}
+]
+  \node[box] (sg) {\texttt{sonidosGlobal.ts}\\(Mute Set + funciones)};
+  \node[box, right=of sg] (sm) {\texttt{SoundManager.ts}\\(Arpegios + Lowpass)};
+  \node[box, right=of sm] (se) {\texttt{soundEngine.ts}\\(Volumen + \texttt{meta})};
+
+  \node[ctx, below=of sg] (c1) {\texttt{globalAudioCtx}\\(Instancia 1)};
+  \node[ctx, below=of sm] (c2) {\texttt{this.ctx}\\(Instancia 2)};
+  \node[ctx, below=of se] (c3) {\texttt{this.ctx}\\(Instancia 3)};
+
+  \draw[-{Stealth}, thick, gibraltar] (sm.west) -- node[above, font=\scriptsize]{importa mute} (sg.east);
+  \draw[-{Stealth}, thick, coral] (sg) -- (c1);
+  \draw[-{Stealth}, thick, coral] (sm) -- (c2);
+  \draw[-{Stealth}, thick, coral] (se) -- (c3);
+  \draw[dashed, coral, thick] (sm.east) -- node[above, font=\scriptsize]{desconectado} (se.west);
+\end{tikzpicture}
+\caption{Fragmentacion de \texttt{AudioContext} y desincronizacion de estado de silencio entre los tres motores de audio.}
+\label{fig:audio-fragmentacion}
+\end{figure}
+
+\subsection{Acierto Tecnico: Sintesis 100\% Procedural}
+A pesar de la duplicacion, la decision de sintetizar audio mediante osciladores (\texttt{sine}, \texttt{triangle}, \texttt{sawtooth}) y envolventes exponenciales (\texttt{exponentialRampToValueAtTime}) elimina por completo la carga de red, el decodificado de archivos binarios y las condiciones de carrera de \texttt{HTMLAudioElement}. Cada nota desconecta sus nodos en \texttt{osc.onended} (en \texttt{sonidosGlobal.ts} y \texttt{SoundManager.ts}), evitando fugas de memoria en sesiones largas. Como deuda menor en \texttt{soundEngine.ts}, falta el callback \texttt{osc.onended} para desconectar explicitamente el \texttt{GainNode} tras \texttt{osc.stop(t + dur + 0.02)}.
+
+\section{Motores de Particulas y Confeti: Canvas 2D vs. DOM}
+La aplicacion implementa dos mecanismos paralelos para retroalimentacion visual de recompensas:
+
+\begin{itemize}
+  \item \textbf{\texttt{ConfettiCanvas.tsx} (Canvas 2D desacoplado):} Escucha el evento global \texttt{puma:confetti} mediante \texttt{launchConfetti(count = 55)}. Dibuja particulas en un unico \texttt{<canvas id="confetti-canvas">} con \texttt{requestAnimationFrame}, cancela animaciones previas con \texttt{cancelAnimationFrame(rafRef.current)} y respeta \texttt{data-motion="reduced"} asi como \texttt{prefers-reduced-motion: reduce}. Ademas exporta \texttt{useCardTilt}, un hook de inclinacion 3D limitado a $\pm 5^\circ$ con \texttt{perspective(800px)}.
+  \item \textbf{\texttt{RewardFlightParticles.tsx} (Particulas DOM):} Renderiza elementos \texttt{<div>} con \texttt{position: fixed} para monedas, cristales y confeti (\texttt{ConfetiVolador}). Para calcular el vector de vuelo $(\Delta x, \Delta y)$ consulta \texttt{document.getElementById(p.targetId)?.getBoundingClientRect()} en un \texttt{useEffect}. Este enfoque provoca \textit{layout thrashing} si se disparan multiples particulas simultaneamente y no verifica \texttt{data-motion="reduced"} dentro del componente.
+\end{itemize}
+
+\begin{tcolorbox}[colback=goldcoast!10,colframe=goldcoast,title=\textbf{Recomendacion de Consolidacion}]
+Unificar \texttt{RewardFlightParticles.tsx} dentro de la capa Canvas de \texttt{ConfettiCanvas.tsx} eliminaria mutaciones del DOM durante animaciones a $60\,\text{fps}$ y garantizaría el cumplimiento uniforme de accesibilidad vestibular (\texttt{prefers-reduced-motion}).
+\end{tcolorbox}
+
+\section{Fisica UI de Swipe Tipo Tinder con \texttt{setPointerCapture}}
+En \texttt{src/components/meta/StemNodeModal.tsx} (lineas 188--224 y 778--840), las tarjetas de evaluacion \texttt{tinder-swipe} implementan una fisica de arrastre unificada para raton, lapiz y pantalla tactil mediante Pointer Events:
+
+\begin{lstlisting}[language=Java,caption={Extracto real de fisica de arrastre con Pointer Capture en \texttt{StemNodeModal.tsx}.}]
+const onPointerDownCard = (e: React.PointerEvent<HTMLDivElement>) => {
+  if (feedback?.answered) return;
+  e.currentTarget.setPointerCapture(e.pointerId);
+  dragStartRef.current = { x: e.clientX, y: e.clientY };
+  setIsDragging(true);
+};
+
+const onPointerMoveCard = (e: React.PointerEvent<HTMLDivElement>) => {
+  if (!isDragging || !dragStartRef.current || feedback?.answered) return;
+  setDragOffset({
+    x: e.clientX - dragStartRef.current.x,
+    y: (e.clientY - dragStartRef.current.y) * 0.25,
+  });
+};
+\end{lstlisting}
+
+Desde el punto de vista de ingenieria de interfaces, esta implementacion resuelve tres fallos clasicos de arrastre web:
+\begin{enumerate}
+  \item \textbf{Captura de puntero (\texttt{setPointerCapture}):} Garantiza que los eventos \texttt{pointermove} y \texttt{pointerup} sigan llegando a la tarjeta aunque el cursor salga del contenedor durante un movimiento rapido.
+  \item \textbf{Amortiguamiento vertical y rotacion acotada:} El desplazamiento vertical se atenua al $25\%$ ($\Delta y \cdot 0.25$) y la rotacion se acota mediante $\theta = \operatorname{clamp}(\Delta x / 10, -15^\circ, 15^\circ)$, preservando la legibilidad del enunciado.
+  \item \textbf{Umbrales diferenciados e higiene tactil:} Los sellos visuales (\texttt{VERDADERO} / \texttt{FALSO}) aparecen a partir de $|\Delta x| > 30\,\text{px}$, mientras que la confirmacion de respuesta exige $|\Delta x| > 85\,\text{px}$, evitando envios accidentales. La propiedad CSS \texttt{touchAction: "none"} bloquea el scroll nativo del navegador durante el gesto, y la transicion CSS se desactiva mientras \texttt{isDragging === true} para eliminar latencia de cuadro.
+\end{enumerate}
+
+\section{Los 52 Laboratorios Interactivos en Canvas 2D}
+El archivo \texttt{src/components/fields/FieldInteractiveLab.tsx} (2,213 lineas) centraliza el diccionario \texttt{LAB\_SPECS} que mapea los 52 campos disciplinares (\texttt{M01}--\texttt{M32} en Matematicas y \texttt{F01}--\texttt{F20} en Fisica) a simuladores parametrizados por tres deslizadores (\texttt{p1}, \texttt{p2}, \texttt{p3}). Destaca el laboratorio \texttt{M02} (\textit{Circulo Unitario y Sintetizador Armonico}), que acopla la proyeccion geometrica $e^{i\theta} = \cos\theta + i\sin\theta$ en Canvas con sintesis acustica en tiempo real.
+
+No obstante, concentrar 52 funciones de renderizado en un solo archivo de 2,213 lineas eleva el acoplamiento y dificulta la division de codigo (\textit{code splitting}). La extraccion hacia modulos por area tematica con carga diferida (\texttt{next/dynamic}) reduciria el tamano del paquete inicial en cliente.
+
+\section{Plan de Refactorizacion Tecnica}
+\begin{table}[htbp]
+\centering
+\caption{Comparativa tecnica de los tres motores de audio en \texttt{src/lib/}.}
+\label{tab:comparativa-audio}
+\begin{tabularx}{\textwidth}{@{}llllX@{}}
+\toprule
+\textbf{Modulo} & \textbf{Contexto} & \textbf{Silencio / Volumen} & \textbf{Desconexion} & \textbf{Consumidores} \\
+\midrule
+\texttt{sonidosGlobal.ts} & \texttt{globalAudioCtx} & \texttt{globalMuted} (\texttt{Set}) & \texttt{osc.onended} & \texttt{FieldInteractiveLab}, \texttt{APBExerciseModule} \\
+\texttt{SoundManager.ts} & \texttt{this.ctx} propio & Reusa \texttt{sonidosGlobal} & \texttt{osc.onended} & Modulos clasicos y evaluacion \\
+\texttt{soundEngine.ts} & \texttt{this.ctx} propio & \texttt{enabled} + \texttt{volume} & Sin \texttt{onended} & \texttt{StemNodeModal}, \texttt{LobbyView}, \texttt{appStore} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Java,caption={Control de accesibilidad vestibular y evento desacoplado en \texttt{ConfettiCanvas.tsx} (lineas 39--61).}]
+function isMotionReduced(): boolean {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return true;
+  }
+  if (document.documentElement.getAttribute("data-motion") === "reduced") {
+    return true;
+  }
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+export function launchConfetti(count = 55): void {
+  if (typeof window === "undefined" || isMotionReduced()) {
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent<ConfettiDetail>(CONFETTI_EVENT, { detail: { count } })
+  );
+}
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Corto plazo:} Consolidar \texttt{sonidosGlobal.ts}, \texttt{SoundManager.ts} y \texttt{soundEngine.ts} detras de un unico singleton \texttt{AudioContext} compartido, manteniendo adaptadores de compatibilidad para los imports existentes y agregando \texttt{osc.onended} en \texttt{soundEngine.ts}.
+  \item \textbf{Mediano plazo:} Migrar las particulas de \texttt{RewardFlightParticles.tsx} al bucle Canvas de \texttt{ConfettiCanvas.tsx} para eliminar mutaciones del DOM y garantizar \texttt{isMotionReduced()} de forma uniforme.
+  \item \textbf{Largo plazo:} Modularizar \texttt{FieldInteractiveLab.tsx} ($2{,}213$ lineas) en sub-renderizadores por disciplina con carga diferida (\texttt{next/dynamic}).
+\end{itemize}
+
+\end{document}

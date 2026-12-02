@@ -1,0 +1,539 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{C68B00}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{softblue}{HTML}{EAF2F8}
+\definecolor{softamber}{HTML}{FEF9E7}
+\definecolor{slateink}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=gibraltar,
+    urlcolor=goldcoast,
+    citecolor=gibraltar,
+    pdftitle={Temario Universitario de Ingenieria de Software e IA como Herramienta de Ensamble},
+    pdfauthor={Especialista en Curriculo Universitario de Ingenieria de Software}
+}
+
+\tcbset{
+    colback=softblue,
+    colframe=gibraltar,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=6pt,
+    right=6pt,
+    top=5pt,
+    bottom=5pt
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gibraltar!40},
+    breaklines=true,
+    showstringspaces=false,
+    keywordstyle=\color{gibraltar}\bfseries,
+    commentstyle=\color{slateink}\itshape,
+    stringstyle=\color{goldcoast!80!black}
+}
+
+\title{
+    \vspace{-1.0cm}
+    {\Large\textbf{Programa Anal\'itico y Temario Desarrollado de Asignatura}}\\[0.35cm]
+    {\LARGE\color{gibraltar}\textbf{Ingenier\'ia de Software: Fundamentos, Arquitectura, Calidad y Ensamble Asistido por Inteligencia Artificial}}\\[0.3cm]
+    {\normalsize Caso de Estudio Longitudinal: Plataforma Educativa \texttt{PUMA-META STEM} (Next.js App Router, TypeScript y Orquestaci\'on Multiagente)}
+}
+\author{Especialista en Curr\'iculo Universitario de Ingenier\'ia de Software}
+\date{Edici\'on Curricular 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{tcolorbox}[title={\textbf{Ficha T\'ecnica de la Asignatura}}]
+\begin{tabularx}{\linewidth}{@{}lX lX@{}}
+\textbf{Clave:} & ISW-401 & \textbf{Cr\'editos:} & 8 cr\'editos SATCA \\
+\textbf{Horas te\'oricas:} & 48 h (3 h/semana) & \textbf{Horas pr\'acticas:} & 32 h (2 h/semana) \\
+\textbf{Total de horas:} & 80 h semestrales & \textbf{Modalidad:} & Te\'orico-pr\'actica / Laboratorio \\
+\textbf{Prerrequisitos:} & Estructuras de Datos, Programaci\'on Web & \textbf{Nivel:} & Licenciatura (6.\textsuperscript{o}--7.\textsuperscript{o} semestre) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{abstract}
+Este documento presenta el temario universitario completo y desarrollado a profundidad para la asignatura de \textbf{Ingenier\'ia de Software}, actualizado al paradigma contempor\'aneo donde los sistemas de software modernos combinan arquitecturas web reactivas, verificaci\'on automatizada y ensamble asistido por modelos de lenguaje (LLM) y enjambres multiagente. A lo largo de siete unidades tem\'aticas, se articulan los fundamentos cl\'asicos de la disciplina ---ciclos de vida, ingenier\'ia de requisitos, arquitectura modular, dise\~no de interfaces accesibles, calidad, seguridad y gesti\'on de configuraci\'on--- con el estudio emp\'irico de un sistema real en producci\'on (\texttt{PUMA-META STEM}). La Unidad 7 culmina con el estudio formal de la Inteligencia Artificial como herramienta de ensamble de software, introduciendo propiedad disjunta de archivos, costuras sem\'anticas, or\'aculos deterministas y responsabilidad profesional del ingeniero como arquitecto y auditor.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section*{Objetivos, Competencias y Mapa de Carga Horaria}
+\addcontentsline{toc}{section}{Objetivos, Competencias y Mapa de Carga Horaria}
+
+\subsection*{Objetivo General}
+Formar ingenieros de software capaces de especificar, dise\~nar, construir, verificar, desplegar y auditar sistemas de software modulares, seguros y accesibles, integrando pr\'acticas cl\'asicas de ingenier\'ia con flujos contempor\'aneos de ensamble asistido por inteligencia artificial bajo contratos formales y verificaci\'on determinista.
+
+\subsection*{Competencias Espec\'ificas de Egreso}
+\begin{enumerate}
+    \item \textbf{Modelado y Especificaci\'on:} Traduce necesidades de dominio en requisitos funcionales, atributos de calidad medibles y contratos de tipos verificables est\'aticamente.
+    \item \textbf{Dise\~no Arquitect\'onico:} Estructura aplicaciones web en capas desacopladas, gestionando estado distribuido, persistencia resiliente y deuda t\'ecnica expl\'icita.
+    \item \textbf{Dise\~no Centrado en el Humano:} Eval\'ua interfaces mediante heur\'isticas de usabilidad, sistemas de tokens y criterios de accesibilidad WCAG 2.2 nivel AA/AAA.
+    \item \textbf{Aseguramiento de Calidad y Seguridad:} Dise\~na pir\'amides de pruebas, auditor\'ias automatizadas, criptograf\'ia defensiva en cliente y pipelines de integraci\'on continua.
+    \item \textbf{Orquestaci\'on e Ingenier\'ia con IA:} Dirige procesos de ensamble multiagente con propiedad disjunta de archivos, detecta costuras sem\'anticas y valida salidas probabil\'isticas mediante or\'aculos deterministas.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Distribuci\'on de unidades tem\'aticas y carga horaria semestral}
+\label{tab:distribucion_horas}
+\begin{tabularx}{\textwidth}{@{}c X c c c@{}}
+\toprule
+\textbf{Unidad} & \textbf{T\'itulo de la Unidad Tem\'atica} & \textbf{Teor\'ia (h)} & \textbf{Pr\'actica (h)} & \textbf{Total (h)} \\
+\midrule
+1 & Fundamentos de la Ingenier\'ia de Software y Ciclos de Vida & 8 & 4 & 12 \\
+2 & Ingenier\'ia de Requisitos y Especificaci\'on & 8 & 4 & 12 \\
+3 & Arquitectura de Software y Dise\~no Modular & 8 & 6 & 14 \\
+4 & Dise\~no de Interfaces, Sistemas de Dise\~no y Accesibilidad & 6 & 4 & 10 \\
+5 & Construcci\'on, Calidad, Pruebas y Seguridad & 6 & 6 & 12 \\
+6 & Gesti\'on de Configuraci\'on, Git Avanzado y Despliegue & 6 & 4 & 10 \\
+7 & La IA como Herramienta de Ensamble de Software & 6 & 4 & 10 \\
+\midrule
+\textbf{Total} & \textbf{Carga Horaria Semestral Completa} & \textbf{48} & \textbf{32} & \textbf{80} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Unidad 1: Fundamentos de la Ingenier\'ia de Software y Ciclos de Vida}
+
+\subsection{Objetivos de Aprendizaje}
+Comprender el origen hist\'orico de la crisis del software, distinguir la programaci\'on individual de la ingenier\'ia de sistemas mantenibles, y seleccionar el modelo de ciclo de vida adecuado seg\'un el riesgo, la incertidumbre de requisitos y la cadencia de entrega.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{1.1 La Crisis del Software y la Disciplina de Ingenier\'ia}
+Desde la conferencia de la OTAN en Garmisch (1968), la industria identific\'o que el crecimiento exponencial de la capacidad del hardware superaba la capacidad humana para construir software fiable dentro de presupuesto y tiempo. A diferencia de la programaci\'on ad hoc, la ingenier\'ia de software aplica m\'etodos sistem\'aticos, cuantificables y reproducibles al desarrollo, operaci\'on y mantenimiento de sistemas complejos. La norma ISO/IEC 25010 define la calidad del producto en ocho caracter\'isticas fundamentales: adecuaci\'on funcional, eficiencia de desempe\~no, compatibilidad, usabilidad, fiabilidad, seguridad, mantenibilidad y portabilidad.
+
+En el contexto universitario, comprender estas ocho dimensiones evita reducir la ingenier\'ia al mero cumplimiento funcional (\textit{``en mi m\'aquina compila''}). Un sistema puede satisfacer todas las historias de usuario visibles y, sin embargo, fracasar en \textbf{mantenibilidad} (por c\'odigo muerto acumulado) o en \textbf{usabilidad} (por contraste insuficiente o fallos en dispositivos t\'actiles).
+
+\begin{table}[htbp]
+\centering
+\caption{Comparaci\'on de modelos de ciclo de vida seg\'un riesgo y cadencia de entrega}
+\label{tab:ciclos_vida}
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+\textbf{Modelo} & \textbf{Fortaleza Principal} & \textbf{Riesgo Dominante} & \textbf{Escenario Recomendado} \\
+\midrule
+Cascada & Trazabilidad documental y hitos formales claros. & Costo elevado ante cambios tard\'ios de requisitos. & Sistemas regulados con especificaci\'on congelada. \\
+Espiral & Gesti\'on expl\'icita de riesgos mediante prototipos. & Sobrecarga de planificaci\'on en equipos peque\~nos. & Proyectos de alta incertidumbre tecnol\'ogica. \\
+\'Agil (Scrum) & Retroalimentaci\'on temprana e incrementos frecuentes. & Acumulaci\'on de deuda t\'ecnica sin refactorizaci\'on. & Productos digitales evolutivos centrados en usuario. \\
+DevOps / CI & Automatizaci\'on continua de pruebas y despliegue. & Complejidad inicial de pipelines y observabilidad. & Aplicaciones web en producci\'on continua. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{1.2 Modelos de Ciclo de Vida: Cascada, Espiral, \'Agil y DevOps}
+\begin{itemize}
+    \item \textbf{Modelo en Cascada (Waterfall):} Secuencial por fases (requisitos, dise\~no, implementaci\'on, verificaci\'on, mantenimiento). Adecuado cuando los requisitos son estables y regulados, pero fr\'agil ante cambios tard\'ios debido al alto costo de retroceso.
+    \item \textbf{Modelo en Espiral (Boehm):} Orientado al an\'alisis de riesgos en ciclos iterativos. Cada vuelta eval\'ua objetivos, alternativas, riesgos y prototipos antes de comprometer inversi\'on.
+    \item \textbf{Desarrollo \'Agil (Scrum y Kanban):} Privilegia entregas incrementales cortas (sprints de 1 a 4 semanas), inspecci\'on emp\'irica y adaptaci\'on continua frente a planes r\'igidos.
+    \item \textbf{DevOps y Entrega Continua:} Integra desarrollo y operaci\'on mediante automatizaci\'on de compilaci\'on, pruebas, empaquetado e infraestructura como c\'odigo, reduciendo el tiempo entre cambio y producci\'on.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.1cm and 1.2cm,
+    box/.style={draw=gibraltar, fill=softblue, rounded corners=3pt, minimum width=2.5cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, gibraltar}
+]
+\node[box] (req) {1. Requisitos\\y Contratos};
+\node[box, right=of req] (arq) {2. Arquitectura\\y Dise\~no};
+\node[box, right=of arq] (imp) {3. Construcci\'on\\Modular};
+\node[box, right=of imp] (ver) {4. Verificaci\'on\\Determinista};
+\node[box, below=1.0cm of imp] (ops) {5. Despliegue, Telemetr\'ia y Retroalimentaci\'on};
+
+\draw[arrow] (req) -- (arq);
+\draw[arrow] (arq) -- (imp);
+\draw[arrow] (imp) -- (ver);
+\draw[arrow] (ver) |- (ops);
+\draw[arrow] (ops) -| (req);
+\end{tikzpicture}
+\caption{Ciclo iterativo continuo integrando especificaciones contractuales y verificaci\'on automatizada.}
+\label{fig:ciclo_vida}
+\end{figure}
+
+\subsection{Caso de Estudio: Arqueolog\'ia Evolutiva en \texttt{PUMA-META STEM}}
+El repositorio de \texttt{PUMA-META STEM} exhibe cinco oleadas evolutivas superpuestas sin poda sistem\'atica de c\'odigo legado: una base inicial de taller (\texttt{PlataformaEducativa.tsx}), un m\'odulo universitario intermedio (\texttt{universidad/*}), una capa de gamificaci\'on previa (\texttt{gamification/*}), la interfaz principal actual (\texttt{MetaShell.tsx}) y la expansi\'on curricular de 52 campos en \texttt{/campo/[slug]}. Esta acumulaci\'on incremental eleva el tiempo de verificaci\'on de tipos (\texttt{tsc --noEmit}) a aproximadamente $14.7\,\text{s}$ e ilustra c\'omo un ciclo iterativo sin refactorizaci\'on peri\'odica degrada la mantenibilidad.
+
+\subsection{Pr\'actica de Laboratorio 1}
+\textbf{Inventario Arqueol\'ogico de M\'odulos:} El estudiante ejecuta un grafo de importaciones est\'aticas sobre un repositorio Next.js, clasifica m\'odulos activos frente a m\'odulos hu\'erfanos y redacta un dictamen de ciclo de vida recomendando la transici\'on hacia entregas incrementales con limpieza de deuda t\'ecnica.
+
+\section{Unidad 2: Ingenier\'ia de Requisitos y Especificaci\'on}
+
+\subsection{Objetivos de Aprendizaje}
+Elicitar, clasificar y especificar requisitos funcionales y no funcionales sin ambig\"uedad, traduci\'endolos en historias de usuario verificables y contratos de tipos compartidos.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{2.1 Requisitos Funcionales y No Funcionales}
+Los \textbf{requisitos funcionales} describen qu\'e debe hacer el sistema (ej. desbloquear un campo curricular al completar sus prerrequisitos). Los \textbf{requisitos no funcionales} (atributos de calidad) restringen c\'omo debe comportarse el sistema bajo carga o entorno: latencia de hidrataci\'on, contraste crom\'atico WCAG AAA ($\ge 7:1$), operaci\'on offline-first sin backend obligatorio y tiempo m\'aximo de compilaci\'on.
+
+\subsubsection{2.2 Historias de Usuario y Criterios de Aceptaci\'on}
+Una historia de usuario sigue la estructura \textit{``Como [rol], quiero [capacidad], para [beneficio]''} acompa\~nada de escenarios en formato \textit{Dado / Cuando / Entonces} (Gherkin). La ausencia de criterios cuantificables impide construir pruebas automatizadas objetivas.
+
+\subsubsection{2.3 Especificaciones como Contratos Compartidos}
+En sistemas con m\'ultiples m\'odulos o equipos paralelos, las interfaces de tipos (\texttt{interface}, \texttt{type}) e invariantes estructurales act\'uan como contratos ejecutables. Por ejemplo, exigir que la relaci\'on de prerrequisitos forme un grafo ac\'iclico dirigido (DAG) donde todo prerrequisito posea un identificador de ruta estrictamente menor al nodo dependiente ($\text{idRuta}(p) < \text{idRuta}(n)$) transforma una regla pedag\'ogica en un invariante matem\'atico verificable.
+
+\begin{lstlisting}[caption={Contrato de tipos e invariante DAG para campos curriculares (ASCII)}]
+export interface CurriculumFieldContract {
+  id: string;                 // Ej: "M01".."M32", "F01".."F20"
+  slug: string;               // Identificador unico de ruta SSG
+  disciplina: "matematica" | "fisica";
+  idRuta: number;             // Orden topologico estricto
+  prerrequisitosMath?: string[];
+  prerrequisitosFis?: string[];
+}
+
+// Invariante: ningun campo puede depender de un idRuta >= propio
+export function verifyCurriculumDAG(fields: CurriculumFieldContract[]): boolean {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  for (const field of fields) {
+    const deps = [...(field.prerrequisitosMath ?? []), ...(field.prerrequisitosFis ?? [])];
+    for (const depId of deps) {
+      const parent = byId.get(depId);
+      if (!parent || parent.idRuta >= field.idRuta) return false;
+    }
+  }
+  return true;
+}
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Matriz de trazabilidad de requisitos en \texttt{PUMA-META STEM}}
+\label{tab:trazabilidad_req}
+\begin{tabularx}{\textwidth}{@{}l l X X@{}}
+\toprule
+\textbf{ID} & \textbf{Tipo} & \textbf{Especificaci\'on} & \textbf{Mecanismo de Verificaci\'on} \\
+\midrule
+RF-01 & Funcional & Navegaci\'on por 52 campos STEM (32 Matem\'aticas, 20 F\'isica) con 4 niveles APB cada uno. & Script \texttt{verificar-52-campos.mjs} (208 nodos). \\
+RF-02 & Funcional & Grafo de prerrequisitos libre de ciclos (DAG estricto). & Funci\'on \texttt{verifyCurriculumDAG}. \\
+RNF-01 & No funcional & Contraste de texto sobre papel Baby Powder igual o superior a 7:1 (WCAG AAA). & Auditor\'ia de tokens en \texttt{paletaCampos.ts}. \\
+RNF-02 & No funcional & Persistencia resiliente en cliente sin bloqueo indefinido de IndexedDB. & Timeout de $350\,\text{ms}$ y manejo \texttt{onblocked}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Caso de Estudio: Divergencia Curricular y Desajuste de Contratos}
+En \texttt{PUMA-META STEM}, coexisten dos cat\'alogos curriculares que nunca fueron homologados bajo una \'unica especificaci\'on: las 15 materias STEM iniciales (75 nodos en la vista principal) y los 52 campos universitarios (208 nodos APB en \texttt{/campo/[slug]}). Adicionalmente, la tabla \texttt{MENTOR\_NAMES} en \texttt{MetaShell.tsx} asigna \texttt{men\_03} a Ada Lovelace, mientras que \texttt{stemCatalog110.ts} lo asocia a Leonhard Euler. Este hallazgo demuestra que los contratos de datos duplicados sin fuente \'unica de verdad (\textit{Single Source of Truth}) generan inconsistencias sem\'anticas inevitables.
+
+\subsection{Pr\'actica de Laboratorio 2}
+\textbf{Especificaci\'on de Contrato Curricular:} El estudiante redacta cinco historias de usuario con criterios Gherkin y dise\~na un esquema TypeScript estricto que unifique cat\'alogos divergentes mediante un adaptador tipado y una funci\'on de validaci\'on de invariantes DAG.
+
+\section{Unidad 3: Arquitectura de Software y Dise\~no Modular}
+
+\subsection{Objetivos de Aprendizaje}
+Evaluar estilos arquitect\'onicos modernos, aplicar principios de cohesi\'on y desacoplamiento, gestionar estado persistente en el cliente y clasificar la deuda t\'ecnica para planificar su amortizaci\'on.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{3.1 Estilos Arquitect\'onicos y Capas}
+La arquitectura en capas separa la presentaci\'on (componentes React), la l\'ogica de dominio (motores de progreso, econom\'ia, DAG), la capa de datos est\'aticos y la persistencia. En Next.js App Router, la separaci\'on entre \textit{Server Components} (generaci\'on est\'atica SSG en tiempo de compilaci\'on) y \textit{Client Components} (interactividad, Canvas, audio y almacenamiento local) optimiza el tiempo de carga inicial y permite desplegar aplicaciones educativas completas sin servidor de base de datos.
+
+\subsubsection{3.2 Gesti\'on de Estado en Cliente y Resiliencia}
+Cuando una aplicaci\'on almacena progreso acad\'emico localmente, debe garantizar atomicidad, hidrataci\'on s\'incrona segura frente a SSR y tolerancia a fallos de almacenamiento. La combinaci\'on de \texttt{localStorage} (lectura s\'incrona r\'apida) con \texttt{IndexedDB} (mayor capacidad as\'incrona) requiere mecanismos de respaldo ante bloqueos de pesta\~nas (\texttt{onblocked}) y tiempos l\'imite acotados.
+
+\subsubsection{3.3 Acoplamiento, Cohesi\'on y Deuda T\'ecnica}
+La alta cohesi\'on agrupa responsabilidades afines dentro de un m\'odulo; el bajo acoplamiento minimiza las dependencias entre m\'odulos distintos. Los principios SOLID ---especialmente Responsabilidad \'Unica (SRP) e Inversi\'on de Dependencias (DIP)--- permiten sustituir implementaciones concretas (por ejemplo, cambiar un almac\'en en memoria por \texttt{IndexedDB}) sin reescribir la l\'ogica de negocio. La \textbf{deuda t\'ecnica} ---conceptualizada por Ward Cunningham y clasificada en el cuadrante de Martin Fowler (imprudente/prudente $\times$ deliberada/inadvertida)--- surge cuando decisiones de corto plazo (como duplicar stores o motores) aumentan el costo marginal de cada nueva funcionalidad.
+
+\begin{tcolorbox}[colback=softamber, colframe=goldcoast!90!black, title={\textbf{Criterio de Refactorizaci\'on: Regla del Tres en Sistemas Evolutivos}}]
+Cuando un mismo patr\'on de persistencia, audio o renderizado aparece duplicado en tres o m\'as m\'odulos independientes, el costo de mantener la coherencia supera al costo de extraer una abstracci\'on compartida. Postergar esa consolidaci\'on convierte una deuda t\'ecnica t\'actica en deuda estructural cr\'onica.
+\end{tcolorbox}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.6cm,
+    comp/.style={draw=gibraltar, fill=softblue, rounded corners=3pt, minimum width=3.4cm, minimum height=0.85cm, align=center, font=\footnotesize},
+    warn/.style={draw=goldcoast!90!black, fill=softamber, rounded corners=3pt, minimum width=3.4cm, minimum height=0.85cm, align=center, font=\footnotesize},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, gibraltar}
+]
+\node[comp] (root) {Ruta \texttt{/}\\(\texttt{MetaShell.tsx})};
+\node[comp, right=of root] (campo) {Ruta \texttt{/campo/[slug]}\\(\texttt{CampoDetalleClient.tsx})};
+\node[warn, below=of root] (store1) {\texttt{src/store/appStore.ts}\\Clave: \texttt{edu\_meta\_platform\_v2}};
+\node[warn, below=of campo] (store2) {\texttt{AuthProvider + localDB.ts}\\Clave: \texttt{plataforma-progreso-v1-*}};
+\node[comp, below=0.9cm of store2] (idb) {\texttt{IndexedDB}\\(Timeout $350\,\text{ms}$, \texttt{onblocked})};
+
+\draw[arrow] (root) -- (store1);
+\draw[arrow] (campo) -- (store2);
+\draw[arrow] (store2) -- (idb);
+\draw[dashed, thick, red!70!black, <->] (store1) -- node[above, font=\scriptsize\bfseries, text=red!70!black]{Sin sincronizaci\'on} (store2);
+\end{tikzpicture}
+\caption{Arquitectura de estado dual no homologado detectada en \texttt{PUMA-META STEM}.}
+\label{fig:estado_dual}
+\end{figure}
+
+\subsection{Caso de Estudio: Estado Dual y Motores Duplicados}
+En \texttt{PUMA-META STEM}, la vista ra\'iz (\texttt{/}) lee y escribe XP, PumaPesos y rachas mediante \texttt{src/store/appStore.ts} bajo la clave \texttt{edu\_meta\_platform\_v2}, mientras que las 52 p\'aginas de detalle (\texttt{/campo/[slug]}) utilizan \texttt{AuthProvider} y \texttt{localDB.ts} con llaves \texttt{plataforma-progreso-v1-*} e \texttt{IndexedDB}. Aunque el subsistema de \texttt{localDB.ts} implementa correctamente un timeout de $350\,\text{ms}$ y recuperaci\'on ante \texttt{onblocked}, la falta de un puente de eventos entre ambos almacenes provoca desincronizaci\'on de progreso entre vistas. De forma an\'aloga, existen tres motores de audio (\texttt{sonidosGlobal.ts}, \texttt{SoundManager.ts}, \texttt{soundEngine.ts}) y dos motores de part\'iculas, evidenciando deuda t\'ecnica por ausencia de consolidaci\'on modular.
+
+\subsection{Pr\'actica de Laboratorio 3}
+\textbf{Patr\'on Adaptador para Unificaci\'on de Estado:} El estudiante dise\~na una capa fachada (\textit{Facade}) que sincroniza eventos de recompensa entre dos almacenes heterog\'eneos sin romper la compatibilidad hacia atr\'as de las claves existentes, midiendo la reducci\'on de acoplamiento.
+
+\section{Unidad 4: Dise\~no de Interfaces, Sistemas de Dise\~no y Accesibilidad}
+
+\subsection{Objetivos de Aprendizaje}
+Construir sistemas de dise\~no consistentes mediante tokens sem\'anticos, diagnosticar conflictos de cascada y especificidad en CSS moderno, y auditar interfaces frente a las heur\'isticas de Nielsen y est\'andares WCAG AAA.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{4.1 Tokens de Dise\~no y Gram\'aticas Visuales}
+Un sistema de dise\~no unifica tipograf\'ia, paleta crom\'atica, radios de borde, elevaciones y espaciado mediante tokens sem\'anticos (por ejemplo, \texttt{--bg-paper}, \texttt{--ink-primary}). Mezclar gram\'aticas visuales incompatibles sin un documento de dise\~no rector rompe la coherencia percibida y eleva la carga cognitiva del usuario.
+
+\subsubsection{4.2 Cascada CSS, Especificidad y Temas en Tailwind v4}
+En CSS, la especificidad determina qu\'e regla prevalece cuando m\'ultiples selectores apuntan al mismo elemento. Las clases utilitarias con colores literales codificados en l\'inea (como \texttt{bg-\[\#FEFEFA\]} o \texttt{text-\[\#123850\]}) anulan la herencia de variables CSS de temas alternativos (\texttt{ink-night}, \texttt{high-contrast}), generando defectos cr\'iticos de legibilidad como texto blanco sobre fondo blanco.
+
+\subsubsection{4.3 Heur\'isticas de Nielsen y Accesibilidad WCAG AAA}
+Las diez heur\'isticas de Jakob Nielsen ---visibilidad del estado del sistema, consistencia y est\'andares, prevenci\'on de errores, reconocimiento antes que recuerdo, flexibilidad y eficiencia, entre otras--- gu\'ian la evaluaci\'on cualitativa de usabilidad. En el plano cuantitativo, las pautas WCAG 2.2 exigen una relaci\'on de contraste de al menos $4.5:1$ para nivel AA y $7.0:1$ para nivel AAA en texto normal, calculada a partir de la luminancia relativa $L$:
+\begin{equation}
+C = \frac{L_{\max} + 0.05}{L_{\min} + 0.05} \ge 7.0 \quad (\text{WCAG AAA})
+\end{equation}
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluaci\'on heur\'istica y de accesibilidad en componentes de \texttt{PUMA-META STEM}}
+\label{tab:nielsen_wcag}
+\begin{tabularx}{\textwidth}{@{}l l X X@{}}
+\toprule
+\textbf{Criterio} & \textbf{Estado} & \textbf{Hallazgo en C\'odigo} & \textbf{Remediaci\'on Recomendada} \\
+\midrule
+Consistencia visual & Hallazgo & Choque entre est\'etica crema/pastel (\texttt{SketchCard}) y stickers Kidcore (\texttt{\#FF3366}, \texttt{Patrick Hand}). & Consolidar tokens \'unicos por contexto de vista. \\
+Contraste WCAG AAA & Acierto & Paleta \texttt{paletaCampos.ts} verificada con contraste $\ge 7:1$ sobre Baby Powder. & Mantener validaci\'on automatizada en CI. \\
+Temas alternativos & Hallazgo & Clases hardcodeadas \texttt{bg-\[\#FEFEFA\]} bloquean \texttt{ink-night} y \texttt{high-contrast}. & Sustituir por tokens CSS sem\'anticos. \\
+Reconocimiento UI & Hallazgo & Recorte de \texttt{[data-tooltip]::after} en contenedores \texttt{overflow-hidden} y brecha t\'actil. & Usar portales flotantes y etiquetas visibles en m\'ovil. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Caso de Estudio: Bug Blanco-sobre-Blanco y Tooltips Recortados}
+El an\'alisis de \texttt{PureIcons.tsx} revel\'o un fallo de cascada en \texttt{IconTooltipButton} donde la combinaci\'on de fondo claro heredado con texto blanco dejaba el icono invisible hasta su correcci\'on expl\'icita. Asimismo, la decisi\'on de emplear iconograf\'ia pura apoyada en pseudoelementos CSS \texttt{[data-tooltip]::after} falla en contenedores con \texttt{overflow-hidden} o \texttt{overflow-x-auto} (recortando la etiqueta) y carece de equivalente en pantallas t\'actiles sin evento \textit{hover}, agravado por la ausencia de barra de navegaci\'on inferior en resoluciones m\'oviles bajo los puntos de quiebre \texttt{lg}/\texttt{xl}.
+
+\subsection{Pr\'actica de Laboratorio 4}
+\textbf{Auditor\'ia WCAG AAA y Migraci\'on a Tokens:} El estudiante ejecuta un script de contraste crom\'atico, reemplaza clases hexadecimales r\'igidas por variables CSS adaptativas para los modos claro, nocturno y alto contraste, y corrige el posicionamiento de tooltips en dispositivos t\'actiles.
+
+\section{Unidad 5: Construcci\'on, Calidad, Pruebas y Seguridad}
+
+\subsection{Objetivos de Aprendizaje}
+Implementar estrategias de prueba escalonadas, integrar verificadores est\'aticos en flujos de integraci\'on continua y aplicar controles criptogr\'aficos y de seguridad apropiados para arquitecturas ejecutadas en el cliente.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{5.1 Pir\'amide de Pruebas y An\'alisis Est\'atico}
+La pir\'amide de pruebas equilibra una base amplia de pruebas unitarias r\'apidas (funciones puras, validadores DAG, c\'alculos de econom\'ia), una capa intermedia de pruebas de integraci\'on (componentes e hidrataci\'on) y una c\'uspide acotada de pruebas de extremo a extremo (E2E en navegador real). Complementariamente, el an\'alisis est\'atico (\texttt{tsc --noEmit}, linters y verificadores de dominio) detecta errores de tipos e invariantes antes de ejecutar la aplicaci\'on.
+
+\subsubsection{5.2 Criptograf\'ia en Cliente y Fronteras de Seguridad}
+En aplicaciones \textit{client-side}, cualquier secreto o pin incrustado en el paquete JavaScript es visible mediante inspecci\'on del c\'odigo fuente. Por ello, una compuerta como \texttt{adminPin: "2026"} constituye exclusivamente un control de experiencia de usuario (evitar clics accidentales), nunca una barrera de seguridad real. Para proteger credenciales locales de estudiante sin servidor, debe emplearse derivaci\'on de claves resistente a fuerza bruta como \textbf{PBKDF2-HMAC-SHA256} (120,000 iteraciones) con sal aleatoria y comparaci\'on en tiempo constante para mitigar ataques de temporizaci\'on. Adicionalmente, almacenar im\'agenes en formato \texttt{DataURL} dentro de \texttt{localStorage} conlleva riesgo de agotar la cuota de $5\,\text{MB}$ del navegador.
+
+\subsubsection{5.3 Integraci\'on Continua (CI/CD)}
+Un pipeline de integraci\'on continua automatiza la ejecuci\'on de validadores en cada confirmaci\'on o solicitud de cambio, bloqueando la integraci\'on cuando fallan la compilaci\'on de tipos, las auditor\'ias de dise\~no o la generaci\'on est\'atica de rutas.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    scale=0.9,
+    every node/.style={font=\footnotesize}
+]
+\fill[softblue, draw=gibraltar, thick] (0,0) -- (6,0) -- (5,1.1) -- (1,1.1) -- cycle;
+\node at (3,0.55) {\textbf{Pruebas Unitarias y An\'alisis Est\'atico} (\texttt{tsc}, DAG, 52 campos)};
+\fill[softamber, draw=gibraltar, thick] (1,1.1) -- (5,1.1) -- (4.1,2.2) -- (1.9,2.2) -- cycle;
+\node at (3,1.65) {\textbf{Integraci\'on y Auditor\'ia UI} (\texttt{audit\_doodle\_ui.mjs})};
+\fill[gibraltar!20, draw=gibraltar, thick] (1.9,2.2) -- (4.1,2.2) -- (3,3.3) -- cycle;
+\node at (3,2.55) {\textbf{E2E}};
+\end{tikzpicture}
+\caption{Pir\'amide de verificaci\'on de calidad en proyectos web modernos.}
+\label{fig:piramide_pruebas}
+\end{figure}
+
+\subsection{Caso de Estudio: Auditor\'ias Deterministas vs Brechas de Prueba en \texttt{PUMA-META STEM}}
+El proyecto sobresale en verificaci\'on est\'atica de dominio mediante \texttt{audit\_doodle\_ui.mjs} (19/19 comprobaciones aprobadas), \texttt{verificar-52-campos.mjs} y la purga total de dependencias externas inseguras, implementando PBKDF2-HMAC-SHA256 con 120,000 iteraciones y respaldo criptogr\'afico (\texttt{cryptoFallback.ts}). No obstante, presenta una brecha importante: la ausencia de una suite automatizada de pruebas unitarias y E2E (Vitest/Playwright) integrada en CI, as\'i como la necesidad de migrar avatares \texttt{DataURL} fuera de \texttt{localStorage} para prevenir errores \texttt{QuotaExceededError}.
+
+\subsection{Pr\'actica de Laboratorio 5}
+\textbf{Implementaci\'on de Prueba Unitaria y Auditor\'ia de Seguridad:} El estudiante escribe pruebas unitarias para la funci\'on de verificaci\'on DAG y la comparaci\'on en tiempo constante, e identifica riesgos de almacenamiento y fronteras de confianza en componentes cliente.
+
+\section{Unidad 6: Gesti\'on de Configuraci\'on, Git Avanzado y Despliegue}
+
+\subsection{Objetivos de Aprendizaje}
+Administrar flujos de ramificaci\'on complejos protegiendo ramas de entrega, operar mecanismos internos del \'indice de Git para commits quir\'urgicos y desplegar aplicaciones Next.js generadas est\'aticamente (SSG) en plataformas en la nube.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{6.1 Estrategias de Ramificaci\'on y Protecci\'on de Entregas}
+En entornos acad\'emicos y colaborativos, coexisten ramas de desarrollo principal, ramas de caracter\'isticas y ramas congeladas de evaluaci\'on (como \texttt{entrega/malashnikova-commits}). Mezclar historiales sin pol\'iticas claras o reescribir ramas compartidas destruye la trazabilidad de entregas.
+
+\subsubsection{6.2 Manipulaci\'on del \'Indice Temporal con \texttt{GIT\_INDEX\_FILE}}
+Git separa el directorio de trabajo (\textit{working tree}), el \'indice de preparaci\'on (\textit{staging area}) y el historial de objetos. Cuando se requiere generar un commit limpio excluyendo directorios sensibles (como \texttt{.github/workflows}) o sin perturbar archivos modificados en el espacio de trabajo, puede emplearse un \'indice temporal mediante la variable de entorno \texttt{GIT\_INDEX\_FILE}:
+
+\begin{lstlisting}[language=bash,caption={Flujo seguro de commit selectivo usando GIT\_INDEX\_FILE temporal}]
+# Crear un indice temporal limpio basado en HEAD
+cp .git/index /tmp/git_index_clean
+export GIT_INDEX_FILE=/tmp/git_index_clean
+
+# Agregar unicamente rutas autorizadas excluyendo .github
+git add docs/reportes-latex/ scripts/verificar-latex.mjs
+git commit -m "docs: agregar reportes tecnicos y verificador LaTeX"
+
+# Restaurar indice normal sin alterar el working tree
+unset GIT_INDEX_FILE
+rm /tmp/git_index_clean
+\end{lstlisting}
+
+\subsubsection{6.3 Generaci\'on Est\'atica (SSG) y Despliegue en Vercel}
+Next.js App Router pre-renderiza rutas din\'amicas en tiempo de compilaci\'on mediante \texttt{generateStaticParams()}, generando HTML y cargas JSON est\'aticas para cada slug. En \texttt{PUMA-META STEM}, las 62/62 rutas (incluyendo los 52 campos) se compilan como artefactos est\'aticos listos para distribuci\'on global en CDN sobre Vercel.
+
+\subsection{Pr\'actica de Laboratorio 6}
+\textbf{Commit Quir\'urgico y Validaci\'on de Build SSG:} El estudiante simula un conflicto de archivos no relacionados en el directorio de trabajo, crea un commit aislado utilizando \texttt{GIT\_INDEX\_FILE} temporal y verifica la generaci\'on de rutas est\'aticas con \texttt{next build}.
+
+\section{Unidad 7 (Cierre y Frontera): La Inteligencia Artificial como Herramienta de Ensamble de Software}
+
+\subsection{Objetivos de Aprendizaje}
+Comprender la transici\'on desde la codificaci\'on manual hacia el ensamble de software orquestado por agentes de IA, dise\~nar particiones disjuntas de propiedad de archivos, detectar costuras sem\'anticas y aplicar verificaci\'on determinista para asumir la responsabilidad final como arquitecto y auditor.
+
+\subsection{Desarrollo Tem\'atico}
+
+\subsubsection{7.1 Del Artesano de L\'ineas al Ingeniero de Ensamble}
+La adopci\'on de modelos de lenguaje avanzados desplaza el cuello de botella de la escritura sint\'actica hacia la \textbf{especificaci\'on precisa, la descomposici\'on arquitect\'onica y la verificaci\'on}. La IA no reemplaza la ingenier\'ia de software: amplifica tanto la productividad de un dise\~no s\'olido como el caos de una especificaci\'on ambigua.
+
+\subsubsection{7.2 Ingenier\'ia de Contexto y Especificaciones como Contratos}
+Un agente de IA opera exclusivamente sobre la ventana de contexto que recibe. La \textbf{ingenier\'ia de contexto} consiste en estructurar instrucciones concisas con: (a) rutas exactas de lectura y escritura, (b) interfaces TypeScript o esquemas inmutables como contratos, (c) restricciones expl\'icitas de lo que est\'a prohibido modificar, y (d) criterios objetivos de terminaci\'on.
+
+\subsubsection{7.3 Orquestaci\'on Multiagente (\texttt{/swarm}) y Propiedad Disjunta}
+Cuando un proyecto se descompone entre $k$ agentes trabajadores ejecut\'andose en paralelo, la condici\'on necesaria para evitar condiciones de carrera y sobrescritura mutua es la \textbf{propiedad disjunta de archivos}:
+\begin{equation}
+O_i \cap O_j = \emptyset \quad \forall\, i \neq j, \quad \text{donde } O_i \subseteq \mathcal{F} \text{ es el conjunto de archivos editables por el agente } i.
+\end{equation}
+Bajo este principio, los trabajadores publican resultados y preguntas en un tablero compartido, mientras que un coordinador o verificador integra las piezas sin colisiones de escritura.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.9cm and 0.8cm,
+    coord/.style={draw=gibraltar, fill=gibraltar!15, rounded corners=3pt, minimum width=3.8cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    worker/.style={draw=gibraltar, fill=softblue, rounded corners=3pt, minimum width=2.8cm, minimum height=0.9cm, align=center, font=\footnotesize},
+    gate/.style={draw=goldcoast!90!black, fill=softamber, rounded corners=3pt, minimum width=4.4cm, minimum height=0.9cm, align=center, font=\footnotesize\bfseries},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, gibraltar}
+]
+\node[coord] (c) {Coordinador / Arquitecto\\(Contratos y Partici\'on $O_i \cap O_j = \emptyset$)};
+\node[worker, below left=1.0cm and 1.1cm of c] (w1) {Agente $W_1$\\Propiedad $O_1$};
+\node[worker, below=1.0cm of c] (w2) {Agente $W_2$\\Propiedad $O_2$};
+\node[worker, below right=1.0cm and 1.1cm of c] (w3) {Agente $W_3$\\Propiedad $O_3$};
+\node[gate, below=1.1cm of w2] (v) {Verificador Determinista\\(\texttt{tsc}, \texttt{next build}, \texttt{audit}, \texttt{BROWSER\_HOST\_FACTS})};
+
+\draw[arrow] (c) -- (w1);
+\draw[arrow] (c) -- (w2);
+\draw[arrow] (c) -- (w3);
+\draw[arrow] (w1) -- (v);
+\draw[arrow] (w2) -- (v);
+\draw[arrow] (w3) -- (v);
+\end{tikzpicture}
+\caption{Patr\'on de orquestaci\'on multiagente con propiedad disjunta y compuerta determinista.}
+\label{fig:swarm_ensamble}
+\end{figure}
+
+\subsubsection{7.4 Costuras Sem\'anticas entre Trabajadores Paralelos}
+Aunque $O_i \cap O_j = \emptyset$ garantiza cero conflictos sint\'acticos de edici\'on simult\'anea, no impide las \textbf{costuras sem\'anticas}: divergencias l\'ogicas en la frontera entre m\'odulos construidos por agentes distintos. La Tabla~\ref{tab:costuras_semanticas} sistematiza las costuras reales documentadas en \texttt{PUMA-META STEM} y su mecanismo de prevenci\'on.
+
+\begin{table}[htbp]
+\centering
+\caption{Taxonom\'ia de costuras sem\'anticas observadas en ensamble multiagente}
+\label{tab:costuras_semanticas}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Tipo de Costura} & \textbf{Ejemplo Real en \texttt{PUMA-META STEM}} & \textbf{Contramedida Arquitect\'onica} \\
+\midrule
+Sem\'antica de datos & \texttt{men\_03} asignado a Ada Lovelace en \texttt{MetaShell.tsx} y a Leonhard Euler en \texttt{stemCatalog110.ts}. & Fuente \'unica de verdad importada por ambos m\'odulos. \\
+Cascada visual & Botones estilizados con \texttt{bg-\[\#FEFEFA\]} rompiendo el tema \texttt{ink-night} definido en \texttt{globals.css}. & Contrato estricto de tokens CSS sin valores literales. \\
+Duplicaci\'on funcional & Tres motores de audio procedural (\texttt{sonidosGlobal}, \texttt{SoundManager}, \texttt{soundEngine}). & Registro de servicios compartidos en el brief inicial. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{7.5 Verificaci\'on Determinista Post-IA y \texttt{BROWSER\_HOST\_FACTS}}
+Dado que los LLM son generadores probabil\'isticos, toda salida asistida por IA debe atravesar \textbf{or\'aculos deterministas}: compiladores (\texttt{tsc --noEmit}), empaquetadores (\texttt{next build}), validadores de invariantes (\texttt{verificar-52-campos.mjs}, \texttt{verificar-latex.mjs}) y auditor\'ias de interfaz (\texttt{audit\_doodle\_ui.mjs}). Asimismo, la validaci\'on en navegador real registrada como hechos observables del host (\texttt{BROWSER\_HOST\_FACTS}: estado HTTP 200, cero errores en consola, dimensiones y estilos computados) evita aceptar afirmaciones optimistas basadas \'unicamente en lectura est\'atica de c\'odigo.
+
+\begin{tcolorbox}[title={\textbf{Protocolo M\'inimo de Aceptaci\'on Post-IA}}]
+Ning\'un cambio ensamblado por IA se considera terminado por mera inspecci\'on visual del diff. La aceptaci\'on exige: (1) cero errores de tipado y compilaci\'on, (2) ejecuci\'on verde de validadores de dominio, (3) verificaci\'on en tiempo de ejecuci\'on (\texttt{BROWSER\_HOST\_FACTS}) cuando afecta interfaz o estado, y (4) revisi\'on humana de bordes de seguridad.
+\end{tcolorbox}
+
+\subsubsection{7.6 Alucinaciones Arquitect\'onicas y Responsabilidad Profesional}
+Las \textbf{alucinaciones arquitect\'onicas} ocurren cuando un modelo inventa bibliotecas inexistentes, duplica subsistemas completos, omite manejo de errores en l\'imites de almacenamiento o introduce vulnerabilidades sutiles (como validar permisos solo en cliente). De acuerdo con el c\'odigo de \'etica de la ingenier\'ia de software (ACM/IEEE), la responsabilidad legal, t\'ecnica y \'etica de un sistema en producci\'on recae \'integramente en el ingeniero humano que funge como arquitecto, revisor y auditor final.
+
+\subsection{Pr\'actica de Laboratorio 7}
+\textbf{Ensamble Multiagente Controlado:} En equipos de tres estudiantes actuando como coordinador, constructor de datos y constructor de interfaz (o asistidos por agentes IA bajo contratos estrictos), se asignan archivos disjuntos, se documenta una costura sem\'antica detectada durante la integraci\'on y se corrige hasta superar el 100\% de los scripts deterministas de verificaci\'on.
+
+\section{Evaluaci\'on de la Asignatura y R\'ubricas}
+
+\subsection{Ponderaci\'on de Actividades}
+\begin{table}[htbp]
+\centering
+\caption{Esquema de evaluaci\'on sumativa y formativa}
+\label{tab:evaluacion}
+\begin{tabularx}{\textwidth}{@{}l c X@{}}
+\toprule
+\textbf{Componente} & \textbf{Peso} & \textbf{Evidencia Esperada} \\
+\midrule
+Pr\'acticas de Laboratorio (1--7) & 35\% & Repositorio con soluciones verificadas por scripts deterministas. \\
+Ex\'amenes Parciales (2) & 25\% & Resoluci\'on de casos de arquitectura, requisitos, accesibilidad y calidad. \\
+Proyecto Integrador en Equipo & 25\% & Aplicaci\'on modular desplegada con pruebas, documentaci\'on y CI activo. \\
+Auditor\'ia T\'ecnica y Defensa & 15\% & Reporte t\'ecnico en LaTeX auditando deuda t\'ecnica y costuras sem\'anticas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{R\'ubrica Anal\'itica del Proyecto Integrador y Auditor\'ia}
+\begin{table}[htbp]
+\centering
+\caption{R\'ubrica de evaluaci\'on para entregas de ingenier\'ia asistida por IA}
+\label{tab:rubrica}
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+\textbf{Criterio} & \textbf{Excelente (9--10)} & \textbf{Competente (7--8)} & \textbf{Insuficiente ($<$7)} \\
+\midrule
+Arquitectura y Contratos & M\'odulos cohesivos, fuente \'unica de verdad, cero ciclos o duplicaciones cr\'iticas. & Modularidad aceptable con deuda t\'ecnica menor documentada. & Estado duplicado sin sincronizaci\'on o m\'odulos hu\'erfanos activos. \\
+Calidad y Verificaci\'on & 100\% de validadores deterministas y pruebas pasando en CI sin omisiones. & Compilaci\'on limpia, pero cobertura de pruebas parcial. & Fallos de tipos, enlaces rotos o ausencia de verificaci\'on. \\
+Accesibilidad y UX & Cumplimiento WCAG AAA verificado y navegaci\'on responsiva completa. & Cumplimiento WCAG AA con detalles menores en m\'ovil. & Defectos de contraste, tooltips recortados o texto ilegible. \\
+Auditor\'ia de Ensamble IA & Costuras sem\'anticas identificadas, documentadas y resueltas con evidencia. & Uso de IA documentado, pero revisi\'on superficial de bordes. & C\'odigo generado aceptado sin auditor\'ia ni pruebas reales. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Bibliograf\'ia B\'asica y Complementaria}
+\addcontentsline{toc}{section}{Bibliograf\'ia B\'asica y Complementaria}
+
+\begin{enumerate}
+    \item Sommerville, I. (2016). \textit{Software Engineering} (10.\textsuperscript{a} ed.). Pearson.
+    \item Pressman, R. S., \& Maxim, B. R. (2020). \textit{Software Engineering: A Practitioner's Approach} (9.\textsuperscript{a} ed.). McGraw-Hill.
+    \item Martin, R. C. (2017). \textit{Clean Architecture: A Craftsman's Guide to Software Structure and Design}. Prentice Hall.
+    \item Fowler, M. (2018). \textit{Refactoring: Improving the Design of Existing Code} (2.\textsuperscript{a} ed.). Addison-Wesley.
+    \item Kleppmann, M. (2017). \textit{Designing Data-Intensive Applications}. O'Reilly Media.
+    \item Nielsen, J. (1994). \textit{Usability Engineering}. Morgan Kaufmann.
+    \item W3C. (2023). \textit{Web Content Accessibility Guidelines (WCAG) 2.2}. World Wide Web Consortium.
+    \item Chacon, S., \& Straub, B. (2014). \textit{Pro Git} (2.\textsuperscript{a} ed.). Apress.
+\end{enumerate}
+
+\end{document}

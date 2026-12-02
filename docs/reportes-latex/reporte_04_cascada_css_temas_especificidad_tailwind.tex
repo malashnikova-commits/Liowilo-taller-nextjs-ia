@@ -1,0 +1,192 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{papercream}{HTML}{FBF6EA}
+\definecolor{kidelectric}{HTML}{1E6BFF}
+\definecolor{inknight}{HTML}{0F1E2E}
+\definecolor{codebg}{HTML}{F6F8FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=kidelectric,
+  pdftitle={Reporte 04: Cascada CSS, Temas y Especificidad en Tailwind v4}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!35},
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b
+}
+
+\newtcolorbox{bugbox}[1]{
+  colback=papercream,
+  colframe=gibraltar,
+  fonttitle=\bfseries,
+  title=#1,
+  arc=3pt
+}
+
+\title{\textbf{Reporte 04: Cascada CSS, Temas y Especificidad en Tailwind v4}\\
+\large Análisis de \texttt{IconTooltipButton}, Cobertura de \texttt{data-theme} y Contraste WCAG}
+\author{Especialista en Diseño, CSS y UX}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se examina el comportamiento de la cascada CSS bajo Tailwind v4 (\texttt{@import "tailwindcss";}) en \texttt{taller-nextjs-ia}. Se documenta la corrección del defecto blanco-sobre-blanco en \texttt{IconTooltipButton} (\texttt{PureIcons.tsx}), la cobertura parcial de los temas \texttt{ink-night} y \texttt{high-contrast} provocada por cientos de utilidades hexadecimales fijas (\texttt{bg-[\#FEFEFA]}, \texttt{text-[\#123850]}), y el acierto en contraste de \texttt{paletaCampos.ts} frente a criterios WCAG AAA ($\ge 7:1$).
+\end{abstract}
+
+\section{Arquitectura de Temas en Tailwind v4}
+En \texttt{src/app/globals.css} (líneas 1--57), el proyecto declara \texttt{@import "tailwindcss";} junto con tres bloques de variables: \texttt{:root}, \texttt{html[data-theme="ink-night"]} y \texttt{html[data-theme="high-contrast"]}, además de un bloque \texttt{@theme} para Tailwind v4. El selector de tema se persiste desde \texttt{src/store/appStore.ts} (línea 477) mediante \texttt{document.documentElement.setAttribute("data-theme", state.settings.theme)}.
+
+\begin{lstlisting}[caption={Definicion de temas en globals.css (lineas 29-52) y asignacion en appStore.ts.}]
+html[data-theme="ink-night"] {
+  --bg-paper: #0F1E2E;
+  --ink: #EAF4FF;
+  --card-bg: #162B40;
+  --shadow-ink: 4px 4px 0px #060D14;
+}
+
+html[data-theme="high-contrast"] {
+  --bg-paper: #FFFFFF;
+  --ink: #000000;
+  --card-bg: #FFFFFF;
+  --shadow-ink: 5px 5px 0px #000000;
+}
+
+@theme {
+  --color-tinta: #FEFEFA;
+  --color-panel: #FEFEFA;
+  --color-borde: #123850;
+  --color-papel: #123850;
+}
+\end{lstlisting}
+
+\begin{bugbox}{Inconsistencia en \texttt{@theme} y variables no consumidas}
+Mientras \texttt{html[data-theme="ink-night"]} redefine \texttt{--bg-paper: \#0F1E2E}, \texttt{--ink: \#EAF4FF} y \texttt{--card-bg: \#162B40}, el bloque \texttt{@theme} define \texttt{--color-tinta: \#FEFEFA} y \texttt{--color-papel: \#123850} con nombres invertidos respecto a \texttt{:root}, y los componentes de \texttt{src/components/meta/} utilizan utilidades arbitrarias literales en lugar de variables CSS.
+\end{bugbox}
+
+\section{Impacto en \texttt{layout.tsx} y Componentes Meta}
+Incluso cuando \texttt{globals.css} (líneas 54--57) asigna \texttt{background-color: var(--bg-paper)} y \texttt{color: var(--ink)} al selector \texttt{body}, el componente raíz \texttt{RootLayout} en \texttt{src/app/layout.tsx} (línea 31) sobrescribe la cascada con utilidades de mayor precedencia en la capa \texttt{@layer utilities} de Tailwind v4:
+
+\begin{lstlisting}[caption={Sobrescritura literal en src/app/layout.tsx (linea 31).}]
+<body className="min-h-screen bg-[#FEFEFA] font-sans text-[#123850] antialiased">
+\end{lstlisting}
+
+De este modo, la especificidad de selector simple (\texttt{body}) queda anulada por las utilidades compiladas en \texttt{@layer utilities}, fijando el lienzo global en crema claro y tinta azul marino sin importar el valor de \texttt{data-theme}.
+
+\section{El Bug Blanco-sobre-Blanco en \texttt{IconTooltipButton}}
+En botones de acción iconográfica, la combinación de clases base con clases personalizadas pasadas por \texttt{props.className} producía colisiones de cascada en Tailwind v4: si el componente emitía incondicionalmente \texttt{bg-[\#FEFEFA]} o si una clase de texto claro (\texttt{text-[\#FEFEFA]}) ganaba especificidad o precedencia de orden frente a un fondo claro heredado, el icono quedaba invisible (blanco sobre blanco).
+
+En \texttt{src/components/meta/PureIcons.tsx} (líneas 443--449), el defecto fue mitigado mediante la detección explícita de fondos personalizados con una expresión regular:
+
+\begin{lstlisting}[caption={Mitigacion del bug blanco-sobre-blanco en src/components/meta/PureIcons.tsx (lineas 443-449).}]
+const hasCustomBg = /\bbg-\[/.test(className);
+const toneClass = hasCustomBg
+  ? ""
+  : active
+    ? "bg-[#1E6BFF] text-[#FEFEFA]"
+    : "bg-[#FEFEFA] text-[#123850]";
+\end{lstlisting}
+
+Aunque esta guarda resuelve la colisión cuando \texttt{className} contiene \texttt{bg-[...]}, no cubre variantes con clases semánticas de Tailwind (por ejemplo, \texttt{bg-amber-100} o \texttt{bg-white}) ni protege el contraste cuando el consumidor pasa un fondo personalizado sin especificar \texttt{text-[...]} explícitamente.
+
+\section{Cobertura Incompleta de \texttt{ink-night} y \texttt{high-contrast}}
+Una búsqueda estática sobre \texttt{src/components/meta/*.tsx} revela la magnitud del acoplamiento a colores literales:
+\begin{itemize}
+  \item \texttt{bg-[\#FEFEFA]} aparece \textbf{82 veces} en componentes de la interfaz Meta (incluyendo \texttt{MetaShell.tsx}, \texttt{GlobalWallView.tsx}, \texttt{PersonalWallView.tsx} y \texttt{StemNodeModal.tsx}).
+  \item \texttt{text-[\#123850]} aparece \textbf{171 veces} en el mismo directorio, además de estar fijado en \texttt{src/app/layout.tsx} (línea 31: \texttt{className="min-h-screen bg-[\#FEFEFA] font-sans text-[\#123850] antialiased"}).
+\end{itemize}
+
+Como consecuencia, al activar \texttt{ink-night} en \texttt{SettingsModal.tsx}, el \texttt{<body>} y casi todas las tarjetas conservan fondo \texttt{\#FEFEFA} y texto \texttt{\#123850}, anulando el modo nocturno salvo en elementos que usan \texttt{.doodle-card} sin utilidad \texttt{bg-[\#FEFEFA]} encima.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 1.2cm,
+  layer/.style={draw=gibraltar, thick, rounded corners=3pt, fill=papercream, minimum width=5.2cm, minimum height=0.8cm, align=center, font=\small},
+  win/.style={draw=gibraltar, very thick, rounded corners=3pt, fill=kidelectric!18, minimum width=5.2cm, minimum height=0.8cm, align=center, font=\small\bfseries},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, gibraltar}
+]
+  \node[layer] (theme) {\texttt{html[data-theme="ink-night"]}\\(\texttt{--bg-paper: \#0F1E2E}, \texttt{--ink: \#EAF4FF})};
+  \node[layer, below=of theme] (doodle) {\texttt{.doodle-card} (CSS no-layer)\\(\texttt{background: var(--card-bg)})};
+  \node[win, below=of doodle] (util) {Utilidad Tailwind \texttt{bg-[\#FEFEFA] text-[\#123850]}\\(Presente 82 y 171 veces en JSX)};
+  \draw[arr] (theme) -- node[right, font=\footnotesize]{Define variables} (doodle);
+  \draw[arr] (doodle) -- node[right, font=\footnotesize]{Sobrescrito en el DOM} (util);
+\end{tikzpicture}
+\caption{Flujo de anulación de \texttt{data-theme} por utilidades hexadecimales hardcodeadas.}
+\label{fig:cascada_tema}
+\end{figure}
+
+\section{Acierto en Contraste: \texttt{paletaCampos.ts} y WCAG AAA}
+En contraste con el problema de temas globales, las paletas de los 52 campos STEM en \texttt{src/lib/fields/paletaCampos.ts} logran un excelente desempeño de legibilidad sobre tinta Gibraltar (\texttt{\#123850}). La luminancia relativa de una componente linealizada sigue la fórmula estándar:
+\[
+L = 0.2126 R + 0.7152 G + 0.0722 B, \qquad CR = \frac{L_{\text{claro}} + 0.05}{L_{\text{oscuro}} + 0.05}.
+\]
+Para \texttt{\#123850} ($L \approx 0.0365$), los fondos pastel de \texttt{paletaCampos.ts} alcanzan razones de contraste holgadamente superiores al umbral WCAG AAA ($CR \ge 7.0$), como se resume en la Tabla~\ref{tab:wcag}.
+
+\begin{table}[htbp]
+\centering
+\caption{Razón de contraste estimada de fondos representativos en \texttt{paletaCampos.ts} frente a tinta \texttt{\#123850}.}
+\label{tab:wcag}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Campo / Rol} & \textbf{Token (\texttt{cardBg} / \texttt{bg})} & \textbf{Hexadecimal} & \textbf{Contraste vs \texttt{\#123850}} & \textbf{Nivel WCAG} \\
+\midrule
+M02 (Amarillo Mantequilla) & \texttt{cardBg} & \texttt{\#FFFBE6} & $\approx 11.4:1$ & AAA ($\ge 7:1$) \\
+M03 (Verde Menta Crema) & \texttt{cardBg} & \texttt{\#F2FBF5} & $\approx 11.1:1$ & AAA ($\ge 7:1$) \\
+F14 (Violeta Campo Crema) & \texttt{cardBg} & \texttt{\#F5F2FD} & $\approx 10.7:1$ & AAA ($\ge 7:1$) \\
+F18 (Turquesa Qubit Crema) & \texttt{surfaceTint} & \texttt{\#C9EEF1} & $\approx 9.4:1$ & AAA ($\ge 7:1$) \\
+Papel Base (\texttt{layout.tsx}) & \texttt{--bg-baby-powder} & \texttt{\#FEFEFA} & $\approx 11.8:1$ & AAA ($\ge 7:1$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Plan de Remediación}
+\begin{enumerate}
+  \item \textbf{Migración de utilidades arbitrarias a tokens de tema:} Sustituir las 82 apariciones de \texttt{bg-[\#FEFEFA]} y las 171 de \texttt{text-[\#123850]} en \texttt{src/components/meta/} y \texttt{src/app/layout.tsx} por \texttt{bg-[var(--card-bg)]}, \texttt{bg-[var(--bg-paper)]} y \texttt{text-[var(--ink)]}, o bien mapearlas correctamente dentro de \texttt{@theme inline}.
+  \item \textbf{Endurecimiento de \texttt{IconTooltipButton}:} Reemplazar \texttt{hasCustomBg} por una API explícita \texttt{tone?: "default" | "primary" | "sun" | "coral"} que garantice pares fondo/texto con contraste $\ge 7:1$ en los tres temas.
+  \item \textbf{Variantes de tema para \texttt{paletaCampos.ts}:} Añadir un modificador de luminancia o borde semántico en \texttt{ink-night} para que las tarjetas pastel no deslumbren sobre \texttt{\#0F1E2E}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Criterios de verificación tras aplicar la remediación de cascada y temas.}
+\label{tab:verif_temas}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Objetivo} & \textbf{Métrica} & \textbf{Criterio de Aceptación} \\
+\midrule
+Cobertura \texttt{ink-night} & Conteo de \texttt{bg-[\#FEFEFA]} & 0 ocurrencias en \texttt{src/components/meta/} y \texttt{layout.tsx}. \\
+Cobertura \texttt{high-contrast} & Contraste de bordes & Todos los bordes y textos alcanzan $CR \ge 7.0:1$. \\
+\texttt{IconTooltipButton} & Colisión fondo/texto & 0 casos blanco-sobre-blanco con cualquier \texttt{className}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

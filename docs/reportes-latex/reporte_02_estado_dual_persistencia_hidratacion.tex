@@ -1,0 +1,192 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla,es-noquoting,es-noshorthands]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{tcolorbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{gibraltar}{HTML}{123850}
+\definecolor{goldcoast}{HTML}{D69A3F}
+\definecolor{babypowder}{HTML}{FEFEFA}
+\definecolor{softmint}{HTML}{1B9E5A}
+\definecolor{coralalert}{HTML}{E05347}
+\definecolor{codebg}{HTML}{FBF6EA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=gibraltar,
+  urlcolor=gibraltar,
+  pdftitle={Reporte 02: Estado Dual, Persistencia e Hidratacion}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gibraltar!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  keywordstyle=\color{gibraltar}\bfseries,
+  commentstyle=\color{softmint!80!black},
+  stringstyle=\color{goldcoast!80!black}
+}
+
+\tcbset{
+  colback=babypowder,
+  colframe=gibraltar,
+  boxrule=0.8pt,
+  arc=3pt
+}
+
+\title{\textbf{Reporte Técnico 02: Estado Dual No Homologado, Persistencia Híbrida e Hidratación entre \texttt{/} y \texttt{/campo/[slug]}}}
+\author{Especialista en Arquitectura y Estado}
+\date{Diciembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este reporte analiza la arquitectura de estado y persistencia en \texttt{taller-nextjs-ia}. Se demuestra que la aplicación opera con dos almacenes de estado completamente aislados y no homologados: la vista raíz \texttt{/} (\texttt{MetaShell.tsx}) consume \texttt{src/store/appStore.ts} persistido bajo la clave \texttt{edu\_meta\_platform\_v2} en \texttt{localStorage}, mientras que las 52 rutas de detalle \texttt{/campo/[slug]} (\texttt{CampoDetalleClient.tsx}) consumen \texttt{AuthProvider} junto con \texttt{src/lib/storage/localDB.ts}, persistido bajo \texttt{plataforma-progreso-v1-<userId>} y la base \texttt{IndexedDB} \texttt{PlataformaSketchDB}. Se documentan los aciertos de resiliencia en \texttt{localDB.ts} (timeout de 350\,ms, manejo de \texttt{onblocked} e hidratación síncrona) y el fallo crítico de desincronización de XP, PumaPesos, Garritas de Cristal y rachas entre vistas.
+\end{abstract}
+
+\section{Diagnóstico del Estado Dual en \texttt{RootLayout}}
+En \texttt{src/app/layout.tsx}, el árbol de proveedores envuelve toda la aplicación con dos gestores de estado independientes:
+\begin{itemize}
+  \item \texttt{AppStoreProvider} (\texttt{src/store/appStore.ts}): gestiona \texttt{AppState} (\texttt{session}, \texttt{profile.stats}, \texttt{settings}, \texttt{lobbyPosts}, \texttt{academic}).
+  \item \texttt{AuthProvider} (\texttt{src/components/auth/AuthProvider.tsx}): gestiona \texttt{usuario} (\texttt{SESION\_EXPLORADOR\_DEFAULT} por defecto), \texttt{hidratado}, \texttt{estadoGuardado} y \texttt{hudGamificacion}.
+\end{itemize}
+Además, \texttt{ConditionalBarraSuperior.tsx} oculta \texttt{BarraSuperior} cuando \texttt{pathname === "/"} (donde \texttt{MetaShell} dibuja su propio HUD desde \texttt{appStore}), y la muestra en \texttt{/campo/[slug]} (donde \texttt{BarraSuperior} lee \texttt{hudGamificacion} desde \texttt{AuthProvider}).
+
+\begin{table}[h!]
+\centering
+\caption{Comparativa técnica entre los dos sistemas de estado y persistencia.}
+\label{tab:estado_dual}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Dimensión} & \textbf{Almacén 1: \texttt{appStore.ts} (\texttt{/})} & \textbf{Almacén 2: \texttt{AuthProvider + localDB} (\texttt{/campo/[slug]})} \\
+\midrule
+Consumidor principal & \texttt{MetaShell.tsx} y vistas \texttt{meta/*} & \texttt{CampoDetalleClient.tsx} y \texttt{BarraSuperior.tsx} \\
+Clave \texttt{localStorage} & \texttt{edu\_meta\_platform\_v2} & \texttt{plataforma-progreso-v1-<userId>} \\
+Motor secundario & Ninguno (solo \texttt{localStorage}) & \texttt{IndexedDB} (\texttt{PlataformaSketchDB}, v1, 4 stores) \\
+Modelo de XP / Nivel & \texttt{xpForLevel(lvl) = 100 + 10 * safeLvl} & \texttt{aplicarProgresionNivel} en \texttt{motorEconomia.ts} \\
+Divisas y Racha & \texttt{pumaPesos}, \texttt{crystalClaws}, \texttt{streak} & \texttt{pumaPesos}, \texttt{garritasCristal}, \texttt{dinamicas.rachaDias} \\
+Progreso de Campos & \texttt{academic.fieldsProgress} (sin sincronizar) & \texttt{ProgresoUsuario.fieldsProgress} (homologado) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Flujo de Desincronización Entre Vistas}
+Cuando un estudiante navega desde el Hub de 52 Campos dentro de \texttt{/} (\texttt{Hub52Campos.tsx}) hacia \texttt{/campo/calculus}, cruza la frontera entre ambos almacenes. Las recompensas obtenidas en ejercicios APB (\texttt{CampoDetalleClient.tsx}, líneas 199--220) actualizan \texttt{ProgresoUsuario} en \texttt{localDB.ts} y llaman a \texttt{setHudGamificacion}, pero nunca escriben en \texttt{edu\_meta\_platform\_v2}. Al regresar a \texttt{/}, \texttt{MetaShell} lee el estado previo intacto de \texttt{appStore.ts}.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  node distance=1.0cm and 1.8cm,
+  box/.style={draw=gibraltar, rounded corners=3pt, fill=babypowder, thick, align=center, minimum width=3.6cm, minimum height=0.9cm, font=\small},
+  store/.style={draw=goldcoast, rounded corners=3pt, fill=codebg, thick, align=center, minimum width=3.8cm, minimum height=0.9cm, font=\small},
+  warn/.style={draw=coralalert, dashed, rounded corners=3pt, fill=coralalert!8, thick, align=center, font=\footnotesize},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=gibraltar}
+]
+  \node[box] (root) {\texttt{MetaShell.tsx} (\texttt{/})\\HUD: \texttt{profile.stats}};
+  \node[box, right=2.4cm of root] (campo) {\texttt{CampoDetalleClient.tsx}\\(\texttt{/campo/[slug]}) + \texttt{BarraSuperior}};
+
+  \node[store, below=1.1cm of root] (ls1) {\texttt{appStore.ts}\\\texttt{edu\_meta\_platform\_v2}};
+  \node[store, below=1.1cm of campo] (ls2) {\texttt{localDB.ts} + \texttt{AuthProvider}\\\texttt{plataforma-progreso-v1-*}\\+ \texttt{PlataformaSketchDB} (IDB)};
+
+  \node[warn, below=0.55cm of $(ls1)!0.5!(ls2)$] (gap) {Sin puente de sincronización:\\XP, PumaPesos, Garritas y Racha divergen};
+
+  \draw[arrow] (root) -- (ls1);
+  \draw[arrow] (campo) -- (ls2);
+  \draw[<->, dashed, coralalert, thick] (ls1) -- (ls2);
+\end{tikzpicture}
+\caption{Aislamiento de persistencia entre la vista raíz \texttt{/} y las rutas de campo \texttt{/campo/[slug]}.}
+\label{fig:estado_dual}
+\end{figure}
+
+\section{Aciertos de Resiliencia en \texttt{localDB.ts} e Hidratación Síncrona}
+A pesar de la desconexión con \texttt{appStore.ts}, la capa de persistencia \texttt{src/lib/storage/localDB.ts} exhibe prácticas de ingeniería defensiva sobresalientes para entornos de navegador restrictivos (navegación privada, bloqueos de cuotas o múltiples pestañas):
+
+\begin{enumerate}
+  \item \textbf{Timeout estricto de 350\,ms en \texttt{abrirDB()}}: Evita que la apertura de \texttt{IndexedDB} congele la interfaz si el motor de almacenamiento del navegador tarda en responder.
+  \item \textbf{Guardia idempotente \texttt{settled} y manejo de \texttt{onblocked}}: Garantiza que la promesa resuelva una única vez ante eventos concurrentes (\texttt{onsuccess}, \texttt{onerror}, \texttt{onblocked} o expiración del temporizador).
+  \item \textbf{Hidratación síncrona + reconciliación por marca temporal}: En \texttt{CampoDetalleClient.tsx} (líneas 101--146), \texttt{hidratarBaseSincrono} lee de forma inmediata desde \texttt{localStorage} (\texttt{cargarProgresoLocalSincrono}) para evitar parpadeos de carga, y posteriormente \texttt{cargarProgresoLocal} compara \texttt{updatedAt} entre \texttt{IndexedDB} y \texttt{localStorage} para conservar el registro más reciente.
+\end{enumerate}
+
+\begin{lstlisting}[language=Java,caption={Apertura defensiva de IndexedDB con timeout de 350 ms y onblocked en localDB.ts.}]
+function abrirDB(): Promise<IDBDatabase | null> {
+  if (typeof window === "undefined" || !("indexedDB" in window)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(db);
+    };
+    const timer = window.setTimeout(() => finish(null), 350);
+    try {
+      const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+      req.onsuccess = () => { window.clearTimeout(timer); finish(req.result); };
+      req.onerror = () => { window.clearTimeout(timer); finish(null); };
+      req.onblocked = () => { window.clearTimeout(timer); finish(null); };
+    } catch {
+      window.clearTimeout(timer);
+      finish(null);
+    }
+  });
+}
+\end{lstlisting}
+
+De forma complementaria, \texttt{cargarProgresoLocal(userId)} consulta en paralelo ambos almacenes y resuelve conflictos mediante comparación de marcas temporales ISO:
+
+\begin{lstlisting}[language=Java,caption={Reconciliacion por marca temporal entre IndexedDB y localStorage en localDB.ts.}]
+export async function cargarProgresoLocal(userId: string): Promise<ProgresoUsuario | null> {
+  if (typeof window === "undefined") return null;
+  const desdeIDB = await idbGet<ProgresoUsuario>("progresos", userId);
+  const desdeLS = cargarProgresoLocalSincrono(userId);
+
+  if (desdeIDB && desdeLS) {
+    return new Date(desdeIDB.updatedAt) >= new Date(desdeLS.updatedAt) ? desdeIDB : desdeLS;
+  }
+  return desdeIDB ?? desdeLS;
+}
+\end{lstlisting}
+
+Este patrón garantiza que una escritura reciente en \texttt{localStorage} (por ejemplo, cuando \texttt{IndexedDB} expiró por el límite de 350\,ms) no sea sobrescrita por un registro antiguo almacenado previamente en \texttt{PlataformaSketchDB}. Asimismo, \texttt{AuthProvider.tsx} inicializa automáticamente \texttt{SESION\_EXPLORADOR\_DEFAULT} (\texttt{usr-explorador-52}) si no hay sesión activa ni solicitud explícita de pantalla de acceso, permitiendo el uso inmediato de \texttt{/campo/[slug]} sin fricción de registro.
+
+\section{Fallos Detectados en la Experiencia del Usuario}
+\begin{tcolorbox}[title=Desincronización Observable de Economía y Progreso]
+\begin{itemize}
+  \item \textbf{Pérdida visual de XP y PumaPesos}: Los puntos ganados en \texttt{StemNodeModal} dentro de \texttt{/} (ej. misión rápida \texttt{mis\_01}: +25 XP, +15 PP) no se reflejan en \texttt{BarraSuperior} al abrir \texttt{/campo/geometry}.
+  \item \textbf{Inconsistencia de rachas y avatar}: \texttt{appStore.ts} inicia por defecto con \texttt{level: 3, xp: 45, streak: 5, pumaPesos: 240, crystalClaws: 4, avatarId: "men\_01"}, mientras que \texttt{crearProgresoDesdeCero} en \texttt{auth.ts} inicia en nivel 1 con \texttt{rachaDias: 0} y \texttt{activeAvatarId: "puma-ingeniero"}.
+  \item \textbf{Campo \texttt{fieldsProgress} duplicado}: \texttt{appStore.ts} declara \texttt{academic.fieldsProgress: Record<string, unknown>} (línea 113), pero nunca es poblado ni leído por \texttt{CampoDetalleClient.tsx}.
+\end{itemize}
+\end{tcolorbox}
+
+\section{Recomendaciones Accionables de Homologación}
+\begin{table}[h!]
+\centering
+\caption{Hoja de ruta para unificar la persistencia y el HUD global.}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Fase} & \textbf{Componente} & \textbf{Estrategia de Unificación} \\
+\midrule
+1 & Adaptador de sincronización & Crear un puente bidireccional en \texttt{appStore.ts} y \texttt{localDB.ts} que sincronice \texttt{profile.stats} (\texttt{level}, \texttt{xp}, \texttt{pumaPesos}, \texttt{crystalClaws}, \texttt{streak}) y \texttt{fieldsProgress} mediante \texttt{CustomEvent} o \texttt{storage} listener. \\
+2 & Fórmula única de nivel & Reemplazar \texttt{xpForLevel} local en \texttt{appStore.ts} por \texttt{aplicarProgresionNivel} de \texttt{src/lib/economia/motorEconomia.ts} para eliminar divergencias de umbral. \\
+3 & Consolidación de contexto & Unificar \texttt{AuthProvider.hudGamificacion} y \texttt{AppStoreProvider} en un único \textit{Store} con respaldo híbrido (\texttt{localStorage} síncrono + \texttt{IndexedDB} asíncrono con timeout de 350\,ms). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
